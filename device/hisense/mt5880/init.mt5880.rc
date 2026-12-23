@@ -1,0 +1,27 @@
+# Standalone and system trials share the authenticated ADB and Wi-Fi path.
+on early-init
+    # KitKat mkbootfs hardcodes gid 0. Allow authenticated shell to run BusyBox.
+    chown root shell /sbin
+    chmod 0750 /sbin
+    chown root shell /sbin/busybox
+    chmod 0750 /sbin/busybox
+    chown root wifi /mt5880-wpa.conf
+    chmod 0640 /mt5880-wpa.conf
+
+on boot
+    start adbd
+    start mt5880_net
+    start mt5880_av
+
+# Let init restart the supervisor if the adapter is unplugged or WPA exits.
+service mt5880_net /sbin/sh /sbin/busyboot_net.sh
+    class core
+    disabled
+    seclabel u:r:init:s0
+
+# Keep a slow DTV probe out of the network and adbd startup path.
+service mt5880_av /sbin/sh /sbin/mt5880_av.sh
+    class core
+    disabled
+    oneshot
+    seclabel u:r:init:s0

@@ -1,0 +1,12 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="local.mt5880.tvime" android:versionCode="1" android:versionName="1.0">
+    <uses-sdk android:minSdkVersion="19" android:targetSdkVersion="19"/>
+    <application android:label="电视遥控键盘" android:allowBackup="false"
+        android:hardwareAccelerated="false">
+        <service android:name=".TvIme" android:exported="true"
+                 android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter><action android:name="android.view.InputMethod"/></intent-filter>
+            <meta-data android:name="android.view.im" android:resource="@xml/input"/>
+        </service>
+    </application>
+</manifest>

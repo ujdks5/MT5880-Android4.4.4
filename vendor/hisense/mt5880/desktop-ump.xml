@@ -1,0 +1,4 @@
+<permissions>
+    <!-- Dedicated graphics buffer group, no access to fb0 or audio controls. -->
+    <group gid="2901" />
+</permissions>

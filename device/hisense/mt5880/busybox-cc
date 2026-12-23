@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -e
+sys=$MT5880_BB_SYS
+ndk=$MT5880_BB_NDK
+cc=(/usr/bin/clang --target=armv7a-linux-musleabi -march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=softfp -std=gnu11 --sysroot="$sys" -Wno-unused-command-line-argument -Wno-ignored-optimization-argument)
+case " $* " in
+    *' -c '*|*' -E '*|*' -S '*|*' -dumpmachine '*|*' -dumpversion '*) exec "${cc[@]}" "$@" ;;
+esac
+exec "${cc[@]}" --ld-path="$ndk/bin/ld.lld" -static -nostdlib "$sys/usr/lib/crt1.o" "$sys/usr/lib/crti.o" "$@" -Wl,--start-group -lc "$ndk/lib64/clang/14.0.7/lib/linux/libclang_rt.builtins-arm-android.a" -Wl,--end-group "$sys/usr/lib/crtn.o"

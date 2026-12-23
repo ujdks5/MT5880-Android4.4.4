@@ -1,0 +1,2 @@
+# Trial system only. /data and /cache are temporary filesystems in init.system.rc.
+/dev/block/mmcblk0p6 /system ext4 ro,noload wait

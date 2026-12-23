@@ -1,0 +1,17 @@
+libETC1.so
+libcrypto.so
+libexpat.so
+libgabi++.so
+libhardware.so
+libjpeg.so
+liblog.so
+libm.so
+libnativehelper.so
+libnetutils.so
+libpixelflinger.so
+libsonivox.so
+libssl.so
+libusbhost.so
+libwpa_client.so
+libz.so
+mt5880/libdtv_getline.so

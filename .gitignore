@@ -1,0 +1,20 @@
+# Local build trees, images, captures and credentials
+/out/
+/.repo/
+/.local/
+/local.properties
+/boot*.img*
+/system*.img*
+/*.log
+**/__pycache__/
+*.py[cod]
+/adbkey*
+/wpa.conf
+/.env
+/.idea/
+/.vscode/
+/vendor/hisense/mt5880/avc19/bin/
+/device/hisense/mt5880/etc/wifi/wpa_supplicant.conf
+/build/target/product/security/*.pk8
+/build/target/product/security/*.x509.pem
+/build/target/product/security/.keys.*/

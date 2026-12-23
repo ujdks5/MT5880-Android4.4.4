@@ -1,0 +1,78 @@
+# Added only to boot-system.img. Keep ICS userdata/cache untouched during trials.
+on init
+    export EXTERNAL_STORAGE /storage/sdcard
+    mkdir /storage/sdcard 0770 system sdcard_rw
+    symlink /storage/sdcard /sdcard
+    symlink /storage/sdcard /mnt/sdcard
+
+on fs
+    wait /dev/block/mmcblk0p6 10
+    mount ext4 /dev/block/mmcblk0p6 /system ro noload
+    mount tmpfs tmpfs /data nosuid nodev mode=0771,uid=1000,gid=1000,size=256m
+    mount tmpfs tmpfs /cache nosuid nodev mode=0770,uid=1000,gid=2001,size=32m
+    setprop ro.crypto.state unencrypted
+
+on post-fs-data
+    mkdir /data/media 0770 media_rw media_rw
+    mkdir /data/misc/net 0750 root shell
+    mkdir /data/misc/dhcp 0770 dhcp dhcp
+    mkdir /data/misc/wifi/sockets 0770 wifi wifi
+    mkdir /data/system 0775 system system
+    setprop vold.post_fs_data_done 1
+
+# The stock middleware owns panel power and the audio DSP. Start it once.
+on property:sys.mt5880.stage=drivers
+    start mt5880_dtv
+
+service mt5880_dtv /sbin/sh /system/bin/mt5880_dtv.sh
+    class core
+    disabled
+    oneshot
+    seclabel u:r:init:s0
+
+on property:sys.mt5880.panel=1
+    mkdir /dev/mt5880-panel 0755 root root
+    start mt_panel
+
+service mt_panel /system/bin/panel-broker /mnt/mt5880-dtv/dev/mtal
+    disabled
+    oneshot
+    seclabel u:r:init:s0
+
+on property:sys.mt5880.clients=1
+    start mt_avc
+    start mt_input
+
+service mt_avc /sbin/busybox chroot /mnt/mt5880-ics /avcserve
+    setenv LD_PRELOAD libmt5880_ics_compat.so
+    disabled
+    oneshot
+    seclabel u:r:init:s0
+
+service mt_input /system/bin/tv-input /mnt/mt5880-ics
+    disabled
+    oneshot
+    seclabel u:r:init:s0
+
+on property:sys.boot_completed=1
+    start mt_standby
+
+service mt_standby /system/bin/mt_standby
+    disabled
+    oneshot
+    seclabel u:r:init:s0
+
+# The framebuffer can also be used in degraded mode after a DTV timeout.
+on property:sys.mt5880.ready=1
+    start servicemanager
+    start healthd
+    start debuggerd
+    start vold
+    start netd
+    start installd
+    start keystore
+    start drm
+    start surfaceflinger
+    start media
+    start zygote
+    start mdnsd

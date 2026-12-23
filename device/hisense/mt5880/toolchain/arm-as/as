@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -eu
+# Used by Clang -B and the GCC exception list.
+if [[ -n "${MT5880_ARM_AS:-}" ]]; then exec "$MT5880_ARM_AS" "$@"; fi
+if command -v arm-none-eabi-as >/dev/null; then exec arm-none-eabi-as "$@"; fi
+exec /usr/share/arm-none-eabi/bin/arm-none-eabi-as "$@"

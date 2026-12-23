@@ -1,0 +1,18 @@
+#!/bin/bash
+# KitKat target only. AOSP supplies the platform headers, CRT and libraries.
+set -eu
+ndk=${NDK_R25C:-$HOME/Android/Sdk/ndk/25.2.9519653}/toolchains/llvm/prebuilt/linux-x86_64
+flags=(--target=armv7a-linux-androideabi19 --sysroot="$ndk/sysroot" -B"$ndk/bin" -march=armv7-a -mfloat-abi=softfp -mfpu=vfpv3-d16)
+compiler=/usr/bin/clang
+case "${0##*/} $* " in
+    ndk-clang-cxx*|*" -x c++ "*|*" -xc++ "*)
+        compiler=/usr/bin/clang++
+        flags+=(-nostdinc++ -std=gnu++98) ;;
+    # Legacy ARM syntax and --defsym require GAS. Never search the old GCC tree.
+    *".s "*|*"dalvik/"*".S "*|*"t32cb16blend.S "*|*" -no-integrated-as "*)
+        flags+=(-fno-integrated-as -B"$(dirname "$0")/arm-as/") ;;
+    *".S "*) ;;
+    *) flags+=(-std=gnu89) ;;
+esac
+# LLD in r25c does not understand Solus' default zstd-compressed DWARF.
+exec "$compiler" "${flags[@]}" "$@" -gz=none -Wno-error
