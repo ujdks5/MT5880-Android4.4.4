@@ -26,7 +26,19 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-#include "arm_asm.h"
+#include <machine/cpu-features.h>
+#include <machine/asm.h>
+
+/* Derived from glibc's ARMv6/ARMv7 LDRD/UADD8/SEL strcmp.  MT5880 is
+ * ARMv7-A with VFPv3-D16 (no NEON), so the ARMv6 ISA path applies.  */
+#if defined(__ARM_ARCH_7A__) || defined(__ARM_ARCH_7__) || \
+    defined(__ARM_ARCH_6__) || defined(__ARM_ARCH_6J__) || \
+    defined(__ARM_ARCH_6K__) || defined(__ARM_ARCH_6T2__) || \
+    defined(__ARM_ARCH_6Z__) || defined(__ARM_ARCH_6ZK__)
+#define _ISA_ARM_6 1
+#endif
+
+#define RETURN bx lr
 
 #ifdef __ARMEB__
 #define S2LOMEM lsl
@@ -785,3 +797,5 @@ strcmp_unaligned:
 #endif /* !(defined (_ISA_THUMB_2) || defined (_ISA_ARM_6)
             defined (__OPTIMIZE_SIZE__) || defined (PREFER_SIZE_OVER_SPEED) ||
             (defined (__thumb__) && !defined (__thumb2__))) */
+
+        .size   strcmp, .-strcmp

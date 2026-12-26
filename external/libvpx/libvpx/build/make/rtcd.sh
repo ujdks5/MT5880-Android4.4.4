@@ -354,7 +354,6 @@ case $arch in
     arm
     ;;
   armv7)
-    ALL_ARCHS=$(filter edsp media neon)
     arm
     ;;
   *)

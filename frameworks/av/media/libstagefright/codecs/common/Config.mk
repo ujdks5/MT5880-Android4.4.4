@@ -14,9 +14,6 @@ VOTT := pc
 endif
 
 # Do we also need to check on ARCH_ARM_HAVE_ARMV7A? - probably not
-ifeq ($(ARCH_ARM_HAVE_NEON),true)
-VOTT := v7
-endif
 
 VOTEST := 0
 

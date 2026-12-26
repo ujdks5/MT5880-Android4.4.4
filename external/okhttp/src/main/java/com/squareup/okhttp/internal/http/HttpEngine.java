@@ -455,7 +455,7 @@ public class HttpEngine {
 
   private void initContentStream(InputStream transferStream) throws IOException {
     responseTransferIn = transferStream;
-    if (transparentGzip && responseHeaders.isContentEncodingGzip()) {
+    if (transparentGzip && hasResponseBody() && responseHeaders.isContentEncodingGzip()) {
       // If the response was transparently gzipped, remove the gzip header field
       // so clients don't double decompress. http://b/3009828
       //

@@ -26,21 +26,30 @@
  * SUCH DAMAGE.
  */
 #include <stddef.h>
+#include <stdint.h>
 #include <string.h>
+
+#define HASZERO(x) (((x) - 0x01010101u) & ~(x) & 0x80808080u)
 
 void *memchr(const void *s, int c, size_t n)
 {
-    const unsigned char*  p   = s;
-    const unsigned char*  end = p + n;
+    const unsigned char* p = s;
+    const unsigned char c_byte = (unsigned char)c;
+    const uint32_t pattern = c_byte * 0x01010101u;
 
-    for (;;) {
-        if (p >= end || p[0] == c) break; p++;
-        if (p >= end || p[0] == c) break; p++;
-        if (p >= end || p[0] == c) break; p++;
-        if (p >= end || p[0] == c) break; p++;
+    while (n >= 4) {
+        uint32_t w;
+        __builtin_memcpy(&w, p, sizeof(w));
+        uint32_t mask = HASZERO(w ^ pattern);
+        if (mask != 0) {
+            return (void*)(p + (__builtin_ctz(mask) >> 3));
+        }
+        p += 4;
+        n -= 4;
     }
-    if (p >= end)
-        return NULL;
-    else
-        return (void*) p;
+    while (n--) {
+        if (*p == c_byte) return (void*)p;
+        ++p;
+    }
+    return NULL;
 }

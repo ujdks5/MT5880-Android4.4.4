@@ -51,7 +51,8 @@ bool dvmCompilerArchVariantInit(void)
         gDvmJit.threshold = 40;
     }
     if (gDvmJit.codeCacheSize == DEFAULT_CODE_CACHE_SIZE) {
-      gDvmJit.codeCacheSize = 1500 * 1024;
+      /* MT5880: 1GB RAM / 2GB eMMC - cap JIT trace cache to save ashmem. */
+      gDvmJit.codeCacheSize = 768 * 1024;
     } else if ((gDvmJit.codeCacheSize == 0) && (gDvm.executionMode == kExecutionModeJit)) {
       gDvm.executionMode = kExecutionModeInterpFast;
     }

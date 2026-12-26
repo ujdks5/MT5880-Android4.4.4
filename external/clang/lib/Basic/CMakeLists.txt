@@ -51,7 +51,6 @@ message(STATUS "Expecting header to go in ${CMAKE_CURRENT_BINARY_DIR}/SVNVersion
 endif()
 
 add_dependencies(clangBasic
-  ClangARMNeon
   ClangAttrList
   ClangDiagnosticAnalysis
   ClangDiagnosticAST

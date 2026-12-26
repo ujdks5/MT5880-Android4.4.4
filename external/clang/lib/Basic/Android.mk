@@ -17,8 +17,7 @@ TBLGEN_TABLES := \
   DiagnosticLexKinds.inc \
   DiagnosticParseKinds.inc \
   DiagnosticSemaKinds.inc \
-  DiagnosticSerializationKinds.inc \
-  arm_neon.inc
+  DiagnosticSerializationKinds.inc
 
 clang_basic_SRC_FILES := \
   Builtins.cpp \

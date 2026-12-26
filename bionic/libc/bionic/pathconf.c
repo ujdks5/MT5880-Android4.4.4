@@ -132,21 +132,14 @@ __name_max( struct statfs*  s )
     return s->f_namelen;
 }
 
-long
-pathconf(const char *path, int name)
+static long pathconf_impl(struct statfs* fs, int name)
 {
-    struct statfs  buf;
-    int            ret = statfs( path, &buf );
-
-    if (ret < 0)
-        return -1;
-
     switch (name) {
     case _PC_FILESIZEBITS:
-        return __filesizebits(&buf);
+        return __filesizebits(fs);
 
     case _PC_LINK_MAX:
-        return __link_max(&buf);
+        return __link_max(fs);
 
     case _PC_MAX_CANON:
         return MAX_CANON;
@@ -155,7 +148,7 @@ pathconf(const char *path, int name)
         return MAX_INPUT;
 
     case _PC_NAME_MAX:
-        return __name_max(&buf);
+        return __name_max(fs);
 
     case _PC_PATH_MAX:
         return PATH_MAX;
@@ -164,7 +157,7 @@ pathconf(const char *path, int name)
         return PIPE_BUF;
 
     case _PC_2_SYMLINKS:
-        return __2_symlinks(&buf);
+        return __2_symlinks(fs);
 
 #if 0  /* don't know what to do there, the specs are really weird */
     case _PC_ALLOC_SIZE_MIN:
@@ -201,70 +194,18 @@ pathconf(const char *path, int name)
     }
 }
 
-long fpathconf(int fildes, int name)
+long pathconf(const char* path, int name)
 {
-    struct statfs  buf;
-    int            ret = fstatfs(fildes, &buf);
-
-    if (ret < 0)
+    struct statfs fs;
+    if (statfs(path, &fs) < 0)
         return -1;
+    return pathconf_impl(&fs, name);
+}
 
-    switch (name) {
-    case _PC_FILESIZEBITS:
-        return __filesizebits(&buf);
-
-    case _PC_LINK_MAX:
-        return __link_max(&buf);
-
-    case _PC_MAX_CANON:
-        return MAX_CANON;
-
-    case _PC_MAX_INPUT:
-        return MAX_INPUT;
-
-    case _PC_NAME_MAX:
-        return __name_max(&buf);
-
-    case _PC_PATH_MAX:
-        return PATH_MAX;
-
-    case _PC_PIPE_BUF:
-        return PIPE_BUF;
-
-    case _PC_2_SYMLINKS:
-        return __2_symlinks(&buf);
-
-#if 0  /* don't know what to do there, the specs are really weird */
-    case _PC_ALLOC_SIZE_MIN:
-    case _PC_REC_INCR_XFER_SIZE:
-    case _PC_REC_MAX_XFER_SIZE:
-    case _PC_REC_MIN_XFER_SIZE:
-    case _PC_REC_XFER_ALIGN:
-#endif
-
-    case _PC_SYMLINK_MAX:
-        return -1;  /* no limit */
-
-    case _PC_CHOWN_RESTRICTED:
-        return _POSIX_CHOWN_RESTRICTED;
-
-    case _PC_NO_TRUNC:
-        return _POSIX_NO_TRUNC;
-
-    case _PC_VDISABLE:
-        return _POSIX_VDISABLE;
-
-    case _PC_ASYNC_IO:
-        return _POSIX_ASYNC_IO;
-
-    case _PC_PRIO_IO:
-        return _POSIX_PRIO_IO;
-
-    case _PC_SYNC_IO:
-        return _POSIX_SYNC_IO;
-
-    default:
-        errno = EINVAL;
+long fpathconf(int fd, int name)
+{
+    struct statfs fs;
+    if (fstatfs(fd, &fs) < 0)
         return -1;
-    }
+    return pathconf_impl(&fs, name);
 }

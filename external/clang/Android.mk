@@ -13,7 +13,6 @@ subdirs := $(addprefix $(LOCAL_PATH)/,$(addsuffix /Android.mk, \
   lib/Edit \
   lib/Frontend \
   lib/FrontendTool \
-  lib/Headers \
   lib/Lex \
   lib/Parse \
   lib/Rewrite/Core \

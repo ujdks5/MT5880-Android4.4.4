@@ -7,14 +7,23 @@ export OUT_DIR="$port/build"
 export TARGET_PRODUCT=aosp_mt5880 TARGET_BUILD_VARIANT=userdebug TARGET_BUILD_TYPE=release
 export BUILD_NUMBER=mt5880 LC_ALL=C
 export USE_NDK_CLANG="${USE_NDK_CLANG:-1}"
-export NDK_R25C="${NDK_R25C:-$HOME/Android/Sdk/ndk/25.2.9519653}"
+if [[ -z "${NDK_R25C:-}" ]]; then
+    for candidate in "$HOME/Android/Sdk/ndk/25.2.9519653" "$HOME/下载/xbmc-build/ndk/android-ndk-r25c"; do
+        if [[ -f "$candidate/source.properties" ]]; then
+            NDK_R25C="$candidate"
+            break
+        fi
+    done
+fi
+export NDK_R25C="${NDK_R25C:-$HOME/下载/xbmc-build/ndk/android-ndk-r25c}"
 if [[ "$USE_NDK_CLANG" == 1 || "$USE_NDK_CLANG" == true ]]; then
     grep -q 'Pkg.Revision = 25.2.9519653' "$NDK_R25C/source.properties"
     /usr/bin/clang --version | grep 'clang version 22.1.8 '
-    # GCC handles a few KitKat runtime modules. Only override as, never ld.
+    arm-none-eabi-gcc -dumpfullversion | grep '^15\.'
+    arm-none-eabi-g++ -dumpfullversion | grep '^15\.'
+    # Clang uses GAS for legacy assembly.
     arm_as="$PWD/device/hisense/mt5880/toolchain/arm-as"
     "$arm_as/as" --version | head -1
-    export MT5880_ARM_AS_DIR="$arm_as"
 fi
 mkdir -p "$OUT_DIR"
 chmod 700 "$port"
@@ -33,6 +42,7 @@ if [[ -z "$JAVA_HOME" ]] || ! "$JAVA_HOME/bin/javac" -version 2>&1 | grep -q '^j
     exit 1
 fi
 py3=$(command -v python3)
+export MT5880_PYTHON3="$py3"
 export PATH="$JAVA_HOME/bin:${MT5880_PY2_BIN:-/usr/bin}:$PATH"
 export PYTHONDONTWRITEBYTECODE=1
 python -c 'import sys, zipfile, zlib; assert sys.version_info[:2] == (2, 7)' || {
@@ -80,12 +90,44 @@ fi
 # Optional module goals provide a compile check without packaging images.
 goals=("$@")
 if (( ! $# )); then goals=(bootimage mt5880-trial systemimage); fi
-make -j"${JOBS:-20}" \
-    HOST_TOOLCHAIN_PREFIX=/usr/bin \
-    BUILD_HOST_64bit=1 \
-    HOST_GLOBAL_CPPFLAGS=-fpermissive \
-    WITH_HOST_DALVIK=false \
-    "${goals[@]}"
+# This reduced tree uses the host e2fsprogs for image checks.
+host_e2fsck=$(command -v e2fsck) || { echo "Install e2fsprogs and add it to PATH." >&2; exit 1; }
+make_env=(
+    E2FSCK="$host_e2fsck"
+    HOST_TOOLCHAIN_PREFIX=/usr/bin
+    BUILD_HOST_64bit=1
+    HOST_GLOBAL_CPPFLAGS=-fpermissive
+    WITH_HOST_DALVIK=false
+    WITHOUT_CHECK_API=true
+)
+# Isolated TLS 1.3 stack (OpenSSL 3.5 LTS + curl 8.24.0) is built from source
+# into /system/opt/openssl3 and /system/opt/bin, keeping system OpenSSL 1.0.1e
+# untouched for vendor closed-source binaries.
+if (( ! $# )); then
+    # Build the D16 runtime and CRT objects before source-only components
+    # (OpenSSL/curl) link against them.
+    make -j"${JOBS:-20}" "${make_env[@]}" \
+        "$OUT_DIR/target/product/mt5880/obj/MT5880_D16/libgcc.a" \
+        "$OUT_DIR/target/product/mt5880/obj/lib/crtbegin_dynamic.o" \
+        "$OUT_DIR/target/product/mt5880/obj/lib/crtend_android.o" \
+        "$OUT_DIR/target/product/mt5880/obj/lib/crtbegin_so.o" \
+        "$OUT_DIR/target/product/mt5880/obj/lib/crtend_so.o"
+    # make_ext4fs includes retired executables left by earlier products.
+    for old in bin/toolbox bin/toolbox-legacy opt/bin/toolbox-legacy; do
+        if [[ -e "$system_out/$old" || -L "$system_out/$old" ]]; then
+            unlink "$system_out/$old"
+        fi
+    done
+    # Retire the generated shim from older staging directories.
+    if cmp -s "$system_out/bin/toolbox-compat" "$port/toybox-build/toolbox-compat"; then
+        unlink "$system_out/bin/toolbox-compat"
+    fi
+    "$PWD/external/openssl3/build.sh" \
+        "$OUT_DIR/target/product/mt5880/system/opt/openssl3" "${JOBS:-20}"
+    "$PWD/external/curl-opt/build.sh" \
+        "$OUT_DIR/target/product/mt5880/system/opt/bin" "${JOBS:-20}"
+fi
+make -j"${JOBS:-20}" "${make_env[@]}" "${goals[@]}"
 if (( $# )); then exit 0; fi
 "$py3" device/hisense/mt5880/package.py "$OUT_DIR/target/product/mt5880" "$port/images"
 # Keep the conventional product image names in sync with the validated output.

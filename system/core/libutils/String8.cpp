@@ -237,48 +237,31 @@ void String8::setTo(const String8& other)
     mString = other.mString;
 }
 
+static status_t replaceString(const char*& current, const char* replacement)
+{
+    SharedBuffer::bufferFromData(current)->release();
+    current = replacement ? replacement : getEmptyString();
+    return replacement ? NO_ERROR : NO_MEMORY;
+}
+
 status_t String8::setTo(const char* other)
 {
-    const char *newString = allocFromUTF8(other, strlen(other));
-    SharedBuffer::bufferFromData(mString)->release();
-    mString = newString;
-    if (mString) return NO_ERROR;
-
-    mString = getEmptyString();
-    return NO_MEMORY;
+    return setTo(other, strlen(other));
 }
 
 status_t String8::setTo(const char* other, size_t len)
 {
-    const char *newString = allocFromUTF8(other, len);
-    SharedBuffer::bufferFromData(mString)->release();
-    mString = newString;
-    if (mString) return NO_ERROR;
-
-    mString = getEmptyString();
-    return NO_MEMORY;
+    return replaceString(mString, allocFromUTF8(other, len));
 }
 
 status_t String8::setTo(const char16_t* other, size_t len)
 {
-    const char *newString = allocFromUTF16(other, len);
-    SharedBuffer::bufferFromData(mString)->release();
-    mString = newString;
-    if (mString) return NO_ERROR;
-
-    mString = getEmptyString();
-    return NO_MEMORY;
+    return replaceString(mString, allocFromUTF16(other, len));
 }
 
 status_t String8::setTo(const char32_t* other, size_t len)
 {
-    const char *newString = allocFromUTF32(other, len);
-    SharedBuffer::bufferFromData(mString)->release();
-    mString = newString;
-    if (mString) return NO_ERROR;
-
-    mString = getEmptyString();
-    return NO_MEMORY;
+    return replaceString(mString, allocFromUTF32(other, len));
 }
 
 status_t String8::append(const String8& other)
@@ -340,14 +323,17 @@ status_t String8::appendFormatV(const char* fmt, va_list args)
 status_t String8::real_append(const char* other, size_t otherLen)
 {
     const size_t myLen = bytes();
-    
+    if (otherLen > static_cast<size_t>(-1) - myLen - 1) return NO_MEMORY;
+    // editResize can move the buffer, including an aliased substring.
+    const uintptr_t offset = uintptr_t(other) - uintptr_t(mString);
     SharedBuffer* buf = SharedBuffer::bufferFromData(mString)
         ->editResize(myLen+otherLen+1);
     if (buf) {
         char* str = (char*)buf->data();
         mString = str;
+        if (offset <= myLen) other = str + offset;
         str += myLen;
-        memcpy(str, other, otherLen);
+        memmove(str, other, otherLen);
         str[otherLen] = '\0';
         return NO_ERROR;
     }

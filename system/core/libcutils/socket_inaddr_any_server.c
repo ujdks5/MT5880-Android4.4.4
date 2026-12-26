@@ -32,17 +32,15 @@
 
 #define LISTEN_BACKLOG 4
 
-/* open listen() port on any interface */
-int socket_inaddr_any_server(int port, int type)
+static int socket_inet_server(int port, int type, unsigned int address)
 {
     struct sockaddr_in addr;
-    size_t alen;
     int s, n;
 
     memset(&addr, 0, sizeof(addr));
     addr.sin_family = AF_INET;
     addr.sin_port = htons(port);
-    addr.sin_addr.s_addr = htonl(INADDR_ANY);
+    addr.sin_addr.s_addr = htonl(address);
 
     s = socket(AF_INET, type, 0);
     if(s < 0) return -1;
@@ -50,21 +48,20 @@ int socket_inaddr_any_server(int port, int type)
     n = 1;
     setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &n, sizeof(n));
 
-    if(bind(s, (struct sockaddr *) &addr, sizeof(addr)) < 0) {
+    if (bind(s, (struct sockaddr *)&addr, sizeof(addr)) < 0 ||
+            (type == SOCK_STREAM && listen(s, LISTEN_BACKLOG) < 0)) {
         close(s);
         return -1;
     }
-
-    if (type == SOCK_STREAM) {
-        int ret;
-
-        ret = listen(s, LISTEN_BACKLOG);
-
-        if (ret < 0) {
-            close(s);
-            return -1; 
-        }
-    }
-
     return s;
+}
+
+int socket_inaddr_any_server(int port, int type)
+{
+    return socket_inet_server(port, type, INADDR_ANY);
+}
+
+int socket_loopback_server(int port, int type)
+{
+    return socket_inet_server(port, type, INADDR_LOOPBACK);
 }

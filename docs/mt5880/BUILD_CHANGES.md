@@ -47,7 +47,7 @@
 
 - 设备脚本默认启用 `USE_NDK_CLANG=1`。除下述两个 RenderScript 位码库外，主机及设备的 Clang 编译入口均为 `/usr/bin/clang` 和 `/usr/bin/clang++` 22.1.8。树内 Clang 构建产物使用独立变量，避免生成 clang++ 链接时写到系统编译器目录。
 - `NDK_R25C` 指向 Android NDK 25.2.9519653，需按本机 NDK 安装目录设置。Clang 目标为 `armv7a-linux-androideabi19`，使用 r25c sysroot 和 LLD，归档、裁剪和符号处理使用 r25c 的 llvm-ar、llvm-strip 和 llvm-objcopy。mksh 还链接了 r25c 的 ARM builtins 和 libunwind。工具链目录中的 14.0.7 是 NDK 自带运行库与 LLD 的版本。
-- 平台优先使用树内 Bionic 头文件、启动对象和平台库。普通主机 GCC 模块仍由系统 GCC 构建。沿用 `build/core/binary.mk` 的兼容列表，Bionic、ART、LLVM 等部分模块保留 GCC 4.7。手写 ARM 汇编仍可用，旧语法和 GCC 的汇编步骤通过 `device/hisense/mt5880/toolchain/arm-as/as` 调用主机 GNU ARM 汇编器，可用 `MT5880_ARM_AS` 指定路径。C/C++ 基线为 ARMv7-A、softfp、VFPv3-D16，MT5880 不支持 NEON。
+- 平台优先使用树内 Bionic 头文件、启动对象和平台库。普通主机 GCC 模块仍由系统 GCC 构建。`build/core/binary.mk` 兼容列表中的 GCC 模块使用系统 ARM GCC/G++ 15。Clang 处理旧汇编语法时通过 `device/hisense/mt5880/toolchain/arm-as/as` 调用 GNU ARM 汇编器，可用 `MT5880_ARM_AS` 指定路径。C/C++ 基线为 ARMv7-A、softfp、VFPv3-D16，MT5880 不支持 NEON。
 - 对相同的 ARM 目标传入 `+long64` 后，树内 Clang 3.1 前端的 `__SIZEOF_LONG__` 为 8，本机 Clang 22 仍为 4，树内 llvm-link 读取新位码时返回 `Unknown bitstream version`。仅 `libclcore.bc` 与 `libclcore_debug.bc` 使用树内 Clang 3.1 编译运行库 C 源码，配合树内 llvm-as、llvm-link 和 bcc_strip_attr 生成旧格式位码。修改 `frameworks/rs/driver/runtime` 后可运行 `JOBS=20 ./device/hisense/mt5880/build.sh libclcore.bc libclcore_debug.bc` 验证，再运行不带模块名的构建命令刷新镜像和 libbcc.sha1。已验证首次从源码编译触发 20 次旧 Clang 调用，使用 make 的 `-W frameworks/rs/driver/runtime/rs_allocation.c` 模拟修改后只触发 2 次，两份输出均与之前版本的 SHA-256 一致。
 - 本轮修复了 HarfBuzz 24 位写入、WebRTC 内联汇编与函数类型、Skia 和 STLport 模板、音视频头文件、init 日志回调、RIL 声明及工具箱等兼容性问题。原厂 libUMP.so 的动态符号表头不被 LLD 接受，`ump_link_copy.py` 只修正链接副本的 sh_info。system 镜像仍使用原厂文件。
 
@@ -63,3 +63,38 @@
 - 从空 target 开始分阶段构建，最终 `JOBS=20 ./device/hisense/mt5880/build.sh` 通过。执行跟踪中只有上述两个位码库调用树内 Clang，未发现调用 GCC 目录中的 ARM as。主机工具沿用已有缓存并重新编译了 aapt。最终版本通过增量重建。
 - `out/mt5880-port/images/SHA256SUMS` 中四份镜像校验通过，ext4 只读检查与 sparse 往返比对均通过。从 system.raw.img 读回的 mksh、mkshrc、两个位码库、libbcc.sha1.so、原厂 libUMP.so 和五个资源 APK 均与目标目录一致，合计 613 个九宫格 PNG 均有 npTc 信息。
 - QEMU 7.2 Cortex-A9 关闭 NEON 后，使用本次构建的 linker 和 libc 验证了 shell 启动、算术、UTF-8、信号及启动脚本语法。旧式 ARM sigsuspend 在该模拟器返回 EFAULT，管道和子进程测试单独通过测试库转用 rt_sigsuspend。该库未进入镜像。尚未刷机或验证实机启动。
+
+## MT5880 无 NEON 构建
+
+- 主机 GCC 15 编译主机工具。ARM 端保留 Clang 22 和 NDK r25c 的 LLD，GCC 模块使用系统的 `arm-none-eabi-gcc` 和 `arm-none-eabi-g++` 15.2。平台继续使用 Bionic 头文件和启动对象。切换工具链后请使用独立的干净目标目录，避免混用旧产物。
+- `obj/MT5880_D16/libgcc.a` 取自系统 GCC 15 的 softfp 多库版本。构建脚本从源码重编异常展开部分以支持位置无关代码和 D0–D15，并恢复 KitKat 的编译器辅助符号可见性。静态 BusyBox 也使用此副本。源码来源和许可见 [gcc15](../../device/hisense/mt5880/toolchain/gcc15/README.md)。
+- OpenSSL 1.0.1e 保留整数汇编。两个以 `_neon` 结尾的 GHASH 导出名指向 4 位表实现，便于旧客户端解析符号。RenderScript、WebP、Pixman、PixelFlinger 按板级能力选择源文件。
+- 独立 C 工具可在编过 `device/hisense/mt5880/build.sh mksh` 后，使用 `device/hisense/mt5880/toolchain/ndk-d16-cc` 作为编译和链接驱动。它使用 NDK r25c 的 API 19 Clang 和上面的平台启动对象、运行库。第三方库的汇编需要单独检查。隔离的 OpenSSL 3.5 保留标量汇编，使用 `__ARM_ARCH__=6` 和 `__ARM_MAX_ARCH__=6` 排除 NEON 与 D32 分支，编译器仍以 ARMv7-A 为目标。没有修改全局 NDK。
+- 平台源码构建的可执行文件、共享库和 BusyBox 在去符号前调用 [check-d16.py](../../device/hisense/mt5880/toolchain/check-d16.py)。单独编译时可运行 `python3 device/hisense/mt5880/toolchain/check-d16.py 文件名`。这项反汇编检查依赖 ARM 映射符号，不能证明去符号的闭源库、运行时生成的代码或 APK 中的预编译库完全兼容。
+
+## 2026-12-26 启动和媒体回归检查
+
+从空的目标目录执行 `JOBS=20 device/hisense/mt5880/build.sh`，主机工具可复用缓存。打包时检查 init、adbd、healthd 和 BusyBox 均无 PT_INTERP。试运行镜像 `boot-system.img` 将 p6 按只读方式挂载到 `/system`，并使用临时的 data 和 cache。基础调试镜像 `boot.img` 不加载这份挂载配置。
+
+- MT5880 的 `/system/bin/toybox` 接管 71 个既有命令，另装 31 个常用命令链接。`/system/opt/bin/toybox` 是兼容链接。打包会从 ext4 逐项核对 [命令清单](../../external/toybox/mt5880-applets)，拒绝残留 Toolbox。显式调用 `/system/bin/toolbox 命令` 的外部脚本需要改为直接调用命令或使用 `toybox 命令`。
+- 保留 [16 个 KitKat 命令实现](../../external/toybox/kitkat-applets)，包括支持旧参数的 hd 和使用旧版 SELinux API 的 restorecon。将它们编译成静态对象，注册进 Toybox 命令表。镜像中没有独立的 Toolbox 程序。其余同名命令遵循 Toybox 的选项和输出格式。早期 ramdisk 仍用静态 BusyBox。
+- Bionic 为 MT5880 使用独立的 ARM 汇编 memmove 和 bcopy。重叠区按方向复制，不重叠时复用 memcpy。memcmp 和 __memcmp16 在寄存器内选择第一个不同元素，memset 为不足四字节的填充单独处理。
+- zlib-ng 的 libz 共享库、静态库和 libunz 都使用 [ARM 标量汇编](../../external/zlib/arch/arm/mt5880.S) 处理 Adler-32 块、哈希表滑动和对齐的 LZ77 匹配。非对齐匹配和短校验保留通用实现。CRC-32 沿用现有软件实现。
+- 系统 OpenSSL 1.0.1e 恢复 SHA-512 整数汇编。移除 NEON 分派时缺失的四字节已补齐，使用 ADR 按标签定位常量表。隔离版 OpenSSL 3 和 curl 的启动脚本只为各自进程设置库路径。
+
+`vendor/hisense/mt5880/avc19/Android.mk` 选择 `plugin.cpp` 和 `server.c`，分别生成 libstagefrighthw.so 和 avcserve。媒体服务使用平台 OMXMaster 加载插件。插件提供 H.264 的 Surface 输出，视频走电视硬件层。原厂 dtv_svc、驱动和私有 ICS 库仍参与运行。打包检查解码器顺序、插件入口、服务程序、启动类路径和关键文件回读。
+
+在完整构建之后可按以下顺序运行本地测试。将 QEMU_ARM 设为 qemu-arm-static 的实际路径，系统模拟器和内核路径也应按本机安装位置填写。
+
+```bash
+d=device/hisense/mt5880
+JOBS=20 "$d/build.sh" mt5880-native-test
+"$d/tests/qemu/check.sh"
+"$d/tests/qemu/native.sh"
+python3 "$d/tests/qemu/boot.py" --emulator /path/to/emulator-arm \
+    --kernel /path/to/goldfish/arm/kernel-qemu-armv7
+```
+
+使用 `--debug-boot` 测试独立调试镜像并确认没有挂载 p6。试运行镜像的启动检查可额外加 `--probe-toybox`，只在临时 ramdisk 副本内启动测试服务，检查 getprop、setprop、start 及 md5。发布镜像的原样启动检查应单独运行。
+
+前两组测试在 Cortex-A9 关闭 NEON 的用户态环境检查内存、字符串、原生服务依赖和 OMX 实例生命周期。最后一项用 KitKat Goldfish 内核、原始试运行 ramdisk 和模拟 SD 卡上的 p6，检查 ext4 只读挂载、adbd 和板级脚本启动。模拟器单独使用与原厂无 SELinux 内核相符的启动参数，发布镜像保持原命令行。模拟器没有 MT5880 的 DTV、Mali 和 Wi-Fi 硬件。仍需在电视上验证 sys.boot_completed、桌面、实际解码及电源键待机唤醒。

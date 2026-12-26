@@ -75,13 +75,10 @@ in_addr_t prefixLengthToIpv4Netmask(int prefix_length)
 
 int ipv4NetmaskToPrefixLength(in_addr_t mask)
 {
-    int prefixLength = 0;
-    uint32_t m = (uint32_t)ntohl(mask);
-    while (m & 0x80000000) {
-        prefixLength++;
-        m = m << 1;
-    }
-    return prefixLength;
+    // Count the leading ones, including for a non-contiguous mask.
+    // __builtin_clz is undefined for zero.
+    uint32_t inverted = ~ntohl(mask);
+    return inverted ? __builtin_clz(inverted) : 32;
 }
 
 static const char *ipaddr_to_string(in_addr_t addr)
@@ -114,50 +111,50 @@ int string_to_ip(const char *string, struct sockaddr_storage *ss) {
     return ret;
 }
 
-int ifc_init(void)
+static int ifc_open_socket(int *fd, int family)
 {
-    int ret;
-    if (ifc_ctl_sock == -1) {
-        ifc_ctl_sock = socket(AF_INET, SOCK_DGRAM, 0);
-        if (ifc_ctl_sock < 0) {
+    if (*fd == -1) {
+        *fd = socket(family, SOCK_DGRAM, 0);
+        if (*fd < 0) {
             printerr("socket() failed: %s\n", strerror(errno));
         }
     }
+    return *fd < 0 ? -1 : 0;
+}
 
-    ret = ifc_ctl_sock < 0 ? -1 : 0;
+__attribute__((noinline)) int ifc_init(void)
+{
+    int ret = ifc_open_socket(&ifc_ctl_sock, AF_INET);
     if (DBG) printerr("ifc_init_returning %d", ret);
     return ret;
 }
 
 int ifc_init6(void)
 {
-    if (ifc_ctl_sock6 == -1) {
-        ifc_ctl_sock6 = socket(AF_INET6, SOCK_DGRAM, 0);
-        if (ifc_ctl_sock6 < 0) {
-            printerr("socket() failed: %s\n", strerror(errno));
-        }
+    return ifc_open_socket(&ifc_ctl_sock6, AF_INET6);
+}
+
+static __attribute__((noinline)) void ifc_close_socket(int *fd)
+{
+    if (*fd != -1) {
+        (void)close(*fd);
+        *fd = -1;
     }
-    return ifc_ctl_sock6 < 0 ? -1 : 0;
 }
 
 void ifc_close(void)
 {
     if (DBG) printerr("ifc_close");
-    if (ifc_ctl_sock != -1) {
-        (void)close(ifc_ctl_sock);
-        ifc_ctl_sock = -1;
-    }
+    ifc_close_socket(&ifc_ctl_sock);
 }
 
 void ifc_close6(void)
 {
-    if (ifc_ctl_sock6 != -1) {
-        (void)close(ifc_ctl_sock6);
-        ifc_ctl_sock6 = -1;
-    }
+    ifc_close_socket(&ifc_ctl_sock6);
 }
 
-static void ifc_init_ifr(const char *name, struct ifreq *ifr)
+// Keep the same memset and bounded name copy out of each ioctl wrapper.
+static __attribute__((noinline)) void ifc_init_ifr(const char *name, struct ifreq *ifr)
 {
     memset(ifr, 0, sizeof(struct ifreq));
     strncpy(ifr->ifr_name, name, IFNAMSIZ);
@@ -391,18 +388,22 @@ int ifc_clear_ipv6_addresses(const char *name) {
     return lasterror;
 }
 
-/*
- * Clears IPv4 addresses on the specified interface.
- */
-void ifc_clear_ipv4_addresses(const char *name) {
-    unsigned count, addr;
-    ifc_init();
-    for (count=0, addr=1;((addr != 0) && (count < 255)); count++) {
-        if (ifc_get_addr(name, &addr) < 0)
+// The caller owns the control socket. Limit retries for interface aliases.
+static void clear_ipv4_addresses(const char *name)
+{
+    unsigned count;
+    in_addr_t addr;
+    for (count = 0; count < 255; ++count) {
+        if (ifc_get_addr(name, &addr) < 0 || addr == 0)
             break;
-        if (addr)
-            ifc_set_addr(name, 0);
+        ifc_set_addr(name, 0);
     }
+}
+
+void ifc_clear_ipv4_addresses(const char *name)
+{
+    ifc_init();
+    clear_ipv4_addresses(name);
     ifc_close();
 }
 
@@ -581,20 +582,12 @@ int ifc_enable(const char *ifname)
 
 int ifc_disable(const char *ifname)
 {
-    unsigned addr, count;
     int result;
 
     ifc_init();
     result = ifc_down(ifname);
-
     ifc_set_addr(ifname, 0);
-    for (count=0, addr=1;((addr != 0) && (count < 255)); count++) {
-       if (ifc_get_addr(ifname, &addr) < 0)
-            break;
-       if (addr)
-          ifc_set_addr(ifname, 0);
-    }
-
+    clear_ipv4_addresses(ifname);
     ifc_close();
     return result;
 }

@@ -44,9 +44,6 @@ ifeq ($(TARGET_ARCH),x86)
 	LOCAL_CFLAGS += -DANDROID_LARGE_MEMORY_DEVICE
 endif
 
-ifeq ($(ARCH_ARM_HAVE_NEON),true)
-	LOCAL_CFLAGS += -D__ARM_HAVE_NEON
-endif
 
 LOCAL_CFLAGS += -DDCT_IFAST_SUPPORTED
 
@@ -515,18 +512,6 @@ LOCAL_SRC_FILES += \
 
 ifeq ($(TARGET_ARCH),arm)
 
-ifeq ($(ARCH_ARM_HAVE_NEON),true)
-LOCAL_SRC_FILES += \
-	src/opts/memset16_neon.S \
-	src/opts/memset32_neon.S \
-	src/opts/SkBitmapProcState_arm_neon.cpp \
-	src/opts/SkBitmapProcState_matrixProcs_neon.cpp \
-	src/opts/SkBlitMask_opts_arm_neon.cpp \
-	src/opts/SkBlitRow_opts_arm_neon.cpp \
-	src/opts/SkBlurImage_opts_neon.cpp \
-	src/opts/SkMorphology_opts_neon.cpp \
-	src/opts/SkXfermode_opts_arm_neon.cpp
-endif
 
 LOCAL_SRC_FILES += \
 	src/core/SkUtilsArm.cpp \

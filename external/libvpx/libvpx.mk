@@ -1,10 +1,7 @@
 LOCAL_PATH := $(call my-dir)
 include $(CLEAR_VARS)
 
-ifeq ($(ARCH_ARM_HAVE_NEON),true)
-  libvpx_target := armv7a-neon
-  libvpx_asm := .asm.s
-else ifeq ($(ARCH_ARM_HAVE_ARMV7A),true)
+ifeq ($(ARCH_ARM_HAVE_ARMV7A),true)
   libvpx_target := armv7a
   libvpx_asm := .asm.s
 endif
@@ -54,7 +51,6 @@ LOCAL_SRC_FILES += $(libvpx_target)/vpx_config.c
 # processed with grep. For ARM, this must be additionally converted from
 # RVCT (ARM's in-house compiler) format to GNU Assembler Format for gcc.
 
-# Offset files are currently used in vpx_scale for NEON and some encoder
 # functions used in both ARM and x86. These files can not be compiled and need
 # to be named accordingly to avoid auto-build rules. The encoder files are not
 # used yet but are included in the comments for future reference.

@@ -779,7 +779,6 @@ process_common_toolchain() {
         # on arm, isa versions are supersets
         case ${tgt_isa} in
         armv7)
-            soft_enable neon
             soft_enable media
             soft_enable edsp
             soft_enable fast_unaligned
@@ -817,11 +816,6 @@ EOF
                 check_add_cflags  -march=armv7-a -mfloat-abi=${float_abi}
                 check_add_asflags -march=armv7-a -mfloat-abi=${float_abi}
 
-                if enabled neon
-                then
-                    check_add_cflags -mfpu=neon #-ftree-vectorize
-                    check_add_asflags -mfpu=neon
-                fi
 
                 if [ -z "${tune_cpu}" ]; then
                     tune_cpu=cortex-a8
@@ -857,11 +851,6 @@ EOF
             tune_asflags="--cpu="
             if [ -z "${tune_cpu}" ]; then
                 if [ ${tgt_isa} = "armv7" ]; then
-                    if enabled neon
-                    then
-                        check_add_cflags --fpu=softvfp+vfpv3
-                        check_add_asflags --fpu=softvfp+vfpv3
-                    fi
                     check_add_cflags --cpu=Cortex-A8
                     check_add_asflags --cpu=Cortex-A8
                 else

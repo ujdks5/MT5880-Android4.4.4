@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Standalone C builds against NDK r25c, with KitKat CRT and GCC 15 builtins.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/../../../.." && pwd)
+ndk=${NDK_R25C:-$(if [[ -f "$HOME/Android/Sdk/ndk/25.2.9519653/source.properties" ]]; then echo "$HOME/Android/Sdk/ndk/25.2.9519653"; else echo "$HOME/下载/xbmc-build/ndk/android-ndk-r25c"; fi)}
+cc=$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi19-clang
+abi=(-march=armv7-a -mfloat-abi=softfp -mfpu=vfpv3-d16)
+case " $* " in
+    *' -c '*|*' -S '*|*' -E '*|*' -M '*|*' -MM '*|*' --version '*|*' -nostdlib '*)
+        exec "$cc" "$@" "${abi[@]}" ;;
+    *' -static '*|*' -r '*)
+        echo "Use this driver for Android PIE executables or shared libraries" >&2
+        exit 2 ;;
+esac
+obj=$root/out/mt5880-port/build/target/product/mt5880/obj
+case " $* " in
+    *' -shared '*) mode=(-fPIC); begin=crtbegin_so; end=crtend_so ;;
+    *) mode=(-fPIE -pie); begin=crtbegin_dynamic; end=crtend_android ;;
+esac
+exec "$cc" -nostdlib "${mode[@]}" "$obj/lib/$begin.o" "$@" "${abi[@]}" \
+    -Wl,--hash-style=sysv,--exclude-libs,libgcc.a,--start-group \
+    "$obj/MT5880_D16/libgcc.a" -ldl -lm -lc -Wl,--end-group "$obj/lib/$end.o"

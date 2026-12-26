@@ -20,8 +20,7 @@ TBLGEN_TABLES :=    \
 	DiagnosticParseKinds.inc	\
 	DiagnosticCommentKinds.inc \
 	DiagnosticCommonKinds.inc	\
-	StmtNodes.inc	\
-	arm_neon.inc
+	StmtNodes.inc
 
 clang_sema_SRC_FILES :=	\
 	AnalysisBasedWarnings.cpp	\

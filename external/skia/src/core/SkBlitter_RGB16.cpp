@@ -16,13 +16,8 @@
 #include "SkUtils.h"
 #include "SkXfermode.h"
 
-#if defined(__ARM_HAVE_NEON) && defined(SK_CPU_LENDIAN)
-    #define SK_USE_NEON
-    #include <arm_neon.h>
-#else
-    // if we don't have neon, then our black blitter is worth the extra code
-    #define USE_BLACK_BLITTER
-#endif
+// Without NEON, our black blitter is worth the extra code.
+#define USE_BLACK_BLITTER
 
 void sk_dither_memset16(uint16_t dst[], uint16_t value, uint16_t other,
                         int count) {
@@ -385,77 +380,6 @@ void SkRGB16_Opaque_Blitter::blitMask(const SkMask& mask,
     unsigned    maskRB = mask.fRowBytes - width;
     uint32_t    expanded32 = fExpandedRaw16;
 
-#ifdef SK_USE_NEON
-#define    UNROLL    8
-    do {
-        int w = width;
-        if (w >= UNROLL) {
-            uint32x4_t color, dev_lo, dev_hi;
-            uint32x4_t wn1, wn2, tmp;
-            uint32x4_t vmask_g16, vmask_ng16;
-            uint16x8_t valpha, vdev;
-            uint16x4_t odev_lo, odev_hi, valpha_lo, valpha_hi;
-
-            // prepare constants
-            vmask_g16 = vdupq_n_u32(SK_G16_MASK_IN_PLACE);
-            vmask_ng16 = vdupq_n_u32(~SK_G16_MASK_IN_PLACE);
-            color = vdupq_n_u32(expanded32);
-
-            do {
-                // alpha is 8x8, widen and split to get a pair of 16x4
-                valpha = vaddw_u8(vdupq_n_u16(1), vld1_u8(alpha));
-                valpha = vshrq_n_u16(valpha, 3);
-                valpha_lo = vget_low_u16(valpha);
-                valpha_hi = vget_high_u16(valpha);
-
-                // load pixels
-                vdev = vld1q_u16(device);
-                dev_lo = vmovl_u16(vget_low_u16(vdev));
-                dev_hi = vmovl_u16(vget_high_u16(vdev));
-
-                // unpack them in 32 bits
-                dev_lo = (dev_lo & vmask_ng16) | vshlq_n_u32(dev_lo & vmask_g16, 16);
-                dev_hi = (dev_hi & vmask_ng16) | vshlq_n_u32(dev_hi & vmask_g16, 16);
-
-                // blend with color
-                tmp = (color - dev_lo) * vmovl_u16(valpha_lo);
-                tmp = vshrq_n_u32(tmp, 5);
-                dev_lo += tmp;
-
-                tmp = vmulq_u32(color - dev_hi, vmovl_u16(valpha_hi));
-                tmp = vshrq_n_u32(tmp, 5);
-                dev_hi += tmp;
-
-                // re-compact
-                wn1 = dev_lo & vmask_ng16;
-                wn2 = vshrq_n_u32(dev_lo, 16) & vmask_g16;
-                odev_lo = vmovn_u32(wn1 | wn2);
-
-                wn1 = dev_hi & vmask_ng16;
-                wn2 = vshrq_n_u32(dev_hi, 16) & vmask_g16;
-                odev_hi = vmovn_u32(wn1 | wn2);
-
-                // store
-                vst1q_u16(device, vcombine_u16(odev_lo, odev_hi));
-
-                device += UNROLL;
-                alpha += UNROLL;
-                w -= UNROLL;
-            } while (w >= UNROLL);
-        }
-
-        // residuals
-        while (w > 0) {
-            *device = blend_compact(expanded32, SkExpand_rgb_16(*device),
-                                    SkAlpha255To256(*alpha++) >> 3);
-            device += 1;
-            --w;
-        }
-        device = (uint16_t*)((char*)device + deviceRB);
-        alpha += maskRB;
-    } while (--height != 0);
-#undef    UNROLL
-#else   // non-neon code
     do {
         int w = width;
         do {
@@ -466,7 +390,6 @@ void SkRGB16_Opaque_Blitter::blitMask(const SkMask& mask,
         device = (uint16_t*)((char*)device + deviceRB);
         alpha += maskRB;
     } while (--height != 0);
-#endif
 }
 
 void SkRGB16_Opaque_Blitter::blitV(int x, int y, int height, SkAlpha alpha) {

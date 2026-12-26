@@ -48,7 +48,7 @@ PRODUCT_COPY_FILES += \
     device/hisense/mt5880/etc/script/busyboot_net.sh:root/sbin/busyboot_net.sh
 
 PRODUCT_DEFAULT_PROPERTY_OVERRIDES += ro.adb.secure=1 service.adb.tcp.port=5555
-PRODUCT_PACKAGES += Launcher2 SystemUI Settings TvIme
+PRODUCT_PACKAGES += Launcher2 SystemUI Settings TvIme toybox
 PRODUCT_COPY_FILES += \
     device/hisense/mt5880/file_contexts:root/file_contexts \
     device/hisense/mt5880/init.rc:root/init.rc \
@@ -73,3 +73,8 @@ PRODUCT_COPY_FILES += device/hisense/mt5880/etc/script/mt5880_dtv.sh:system/bin/
 # Built-in TV remote.
 PRODUCT_COPY_FILES += \
     device/hisense/mt5880/etc/mtkinp_events.kl:system/usr/keylayout/mtkinp_events.kl
+
+# Isolated OpenSSL 3.5 LTS + curl 8.24.0 (TLSv1.3) are built from source by
+# device/hisense/mt5880/build.sh into /system/opt/openssl3 and /system/opt/bin.
+# System /system/lib/libssl.so / libcrypto.so (1.0.1e) stay untouched for
+# vendor closed-source binaries.

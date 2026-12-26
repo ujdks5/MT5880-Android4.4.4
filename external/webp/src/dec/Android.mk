@@ -30,11 +30,9 @@ LOCAL_SRC_FILES := \
         ../dsp/cpu.c \
         ../dsp/cpu-features.c \
         ../dsp/dec.c \
-        ../dsp/dec_neon.c \
         ../dsp/dec_sse2.c \
         ../dsp/lossless.c \
         ../dsp/upsampling.c \
-        ../dsp/upsampling_neon.c \
         ../dsp/upsampling_sse2.c \
         ../dsp/yuv.c \
         ../demux/demux.c \

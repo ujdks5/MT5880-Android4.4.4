@@ -332,15 +332,18 @@ private:
     mutable SkScalar fTopBot[2];  // Cache of FontMetrics fTop, fBottom.  Starts as [NaN,?].
     // uint32_t flattenedData[] implicitly hangs off the end.
 
+    friend class SkFlatDictionaryBase;
     template <class T> friend class SkFlatDictionary;
 };
 
-template <class T>
-class SkFlatDictionary {
+// The flattening procs already accept untyped pointers. Store the scratch
+// buffer, hash and index in one implementation shared by every element type.
+class SkFlatDictionaryBase {
+    template <class T> friend class SkFlatDictionary;
     static const size_t kWriteBufferGrowthBytes = 1024;
 
-public:
-    SkFlatDictionary(SkFlatController* controller, size_t scratchSizeGuess = 0)
+protected:
+    SkFlatDictionaryBase(SkFlatController* controller, size_t scratchSizeGuess)
     : fFlattenProc(NULL)
     , fUnflattenProc(NULL)
     , fController(SkRef(controller))
@@ -351,6 +354,11 @@ public:
         this->reset();
     }
 
+    ~SkFlatDictionaryBase() {
+        sk_free(fScratch);
+    }
+
+public:
     /**
      * Clears the dictionary of all entries. However, it does NOT free the
      * memory that was allocated for each entry (that's owned by controller).
@@ -363,10 +371,6 @@ public:
         fNextIndex = 1;
     }
 
-    ~SkFlatDictionary() {
-        sk_free(fScratch);
-    }
-
     int count() const {
         SkASSERT(fIndexedData.count() == fNextIndex);
         SkASSERT(fHash.count() == fNextIndex - 1);
@@ -377,6 +381,126 @@ public:
     const SkFlatData* operator[](int index) {
         return fIndexedData[index+1];
     }
+
+protected:
+    void (*fFlattenProc)(SkOrderedWriteBuffer&, const void*);
+    void (*fUnflattenProc)(SkOrderedReadBuffer&, void*);
+
+private:
+    // Layout: [ SkFlatData header, 20 bytes ] [ data ..., 4-byte aligned ]
+    static size_t SizeWithPadding(size_t flatDataSize) {
+        SkASSERT(SkIsAlign4(flatDataSize));
+        return sizeof(SkFlatData) + flatDataSize;
+    }
+
+    // Allocate a new scratch SkFlatData.  Must be sk_freed.
+    static SkFlatData* AllocScratch(size_t scratchSize) {
+        return (SkFlatData*) sk_malloc_throw(SizeWithPadding(scratchSize));
+    }
+
+    // We have to delay fWriteBuffer's initialization until its first use; fController might not
+    // be fully set up by the time we get it in the constructor.
+    void lazyWriteBufferInit() {
+        if (fWriteBufferReady) {
+            return;
+        }
+        // Without a bitmap heap, we'll flatten bitmaps into paints.  That's never what you want.
+        SkASSERT(fController->getBitmapHeap() != NULL);
+        fWriteBuffer.setBitmapHeap(fController->getBitmapHeap());
+        fWriteBuffer.setTypefaceRecorder(fController->getTypefaceSet());
+        fWriteBuffer.setNamedFactoryRecorder(fController->getNamedFactorySet());
+        fWriteBuffer.setFlags(fController->getWriteBufferFlags());
+        fWriteBufferReady = true;
+    }
+
+    // As findAndReturnFlat, but returns a mutable pointer for internal use.
+    SkFlatData* findAndReturnMutableFlat(const void* element) {
+        // Only valid until the next call to resetScratch().
+        const SkFlatData& scratch = this->resetScratch(element, fNextIndex);
+
+        SkFlatData* candidate = fHash.find(scratch);
+        if (candidate != NULL) return candidate;
+
+        SkFlatData* detached = this->detachScratch();
+        fHash.add(detached);
+        *fIndexedData.insert(fNextIndex) = detached;
+        fNextIndex++;
+        return detached;
+    }
+
+    // This reference is valid only until the next call to resetScratch() or detachScratch().
+    const SkFlatData& resetScratch(const void* element, int index) {
+        this->lazyWriteBufferInit();
+
+        // Flatten element into fWriteBuffer (using fScratch as storage).
+        fWriteBuffer.reset(fScratch->data(), fScratchSize);
+        fFlattenProc(fWriteBuffer, element);
+        const size_t bytesWritten = fWriteBuffer.bytesWritten();
+
+        // If all the flattened bytes fit into fScratch, we can skip a call to writeToMemory.
+        if (!fWriteBuffer.wroteOnlyToStorage()) {
+            SkASSERT(bytesWritten > fScratchSize);
+            // It didn't all fit.  Copy into a larger replacement SkFlatData.
+            // We can't just realloc because it might move the pointer and confuse writeToMemory.
+            SkFlatData* larger = AllocScratch(bytesWritten);
+            fWriteBuffer.writeToMemory(larger->data());
+
+            // Carry on with this larger scratch to minimize the likelihood of future resizing.
+            sk_free(fScratch);
+            fScratchSize = bytesWritten;
+            fScratch = larger;
+        }
+
+        // The data is in fScratch now but we need to stamp its header.
+        fScratch->stampHeader(index, bytesWritten);
+        return *fScratch;
+    }
+
+    // This result is owned by fController and lives as long as it does (unless unalloc'd).
+    SkFlatData* detachScratch() {
+        // Allocate a new SkFlatData exactly big enough to hold our current scratch.
+        // We use the controller for this allocation to extend the allocation's lifetime and allow
+        // the controller to do whatever memory management it wants.
+        const size_t paddedSize = SizeWithPadding(fScratch->flatSize());
+        SkFlatData* detached = (SkFlatData*)fController->allocThrow(paddedSize);
+
+        // Copy scratch into the new SkFlatData.
+        memcpy(detached, fScratch, paddedSize);
+
+        // We can now reuse fScratch, and detached will live until fController dies.
+        return detached;
+    }
+
+    void unflatten(void* dst, const SkFlatData* element) const {
+        element->unflatten(dst,
+                           fUnflattenProc,
+                           fController->getBitmapHeap(),
+                           fController->getTypefacePlayback());
+    }
+
+    // All SkFlatData* stored in fIndexedData and fHash are owned by the controller.
+    SkAutoTUnref<SkFlatController> fController;
+    size_t fScratchSize;  // How many bytes fScratch has allocated for data itself.
+    SkFlatData* fScratch;  // Owned, must be freed with sk_free.
+    SkOrderedWriteBuffer fWriteBuffer;
+    bool fWriteBufferReady;
+
+    // We map between SkFlatData and a 1-based integer index.
+    int fNextIndex;
+
+    // For index -> SkFlatData.  fIndexedData[0] is always NULL.
+    SkTDArray<const SkFlatData*> fIndexedData;
+
+    // For SkFlatData -> cached SkFlatData, which has index().
+    SkTDynamicHash<SkFlatData, SkFlatData,
+                   SkFlatData::Identity, SkFlatData::Hash, SkFlatData::Equal> fHash;
+};
+
+template <class T>
+class SkFlatDictionary : public SkFlatDictionaryBase {
+public:
+    SkFlatDictionary(SkFlatController* controller, size_t scratchSizeGuess = 0)
+        : SkFlatDictionaryBase(controller, scratchSizeGuess) {}
 
     /**
      * Given an element of type T return its 1-based index in the dictionary. If
@@ -402,7 +526,7 @@ public:
         SkASSERT(added != NULL && replaced != NULL);
 
         const int oldCount = this->count();
-        SkFlatData* flat = this->findAndReturnMutableFlat(element);
+        SkFlatData* flat = this->findAndReturnMutableFlat(&element);
         *added = this->count() > oldCount;
 
         // If we don't want to replace anything, we're done.
@@ -444,7 +568,7 @@ public:
         }
         SkTRefArray<T>* array = SkTRefArray<T>::Create(count);
         for (int i = 0; i < count; i++) {
-            this->unflatten(&array->writableAt(i), fIndexedData[i+1]);
+            SkFlatDictionaryBase::unflatten(&array->writableAt(i), fIndexedData[i+1]);
         }
         return array;
     }
@@ -458,7 +582,7 @@ public:
         SkASSERT(index == element->index());
 
         T* dst = new T;
-        this->unflatten(dst, element);
+        SkFlatDictionaryBase::unflatten(dst, element);
         return dst;
     }
 
@@ -467,121 +591,8 @@ public:
      * Caller does not take ownership of the result.  This will not return NULL.
      */
     const SkFlatData* findAndReturnFlat(const T& element) {
-        return this->findAndReturnMutableFlat(element);
+        return this->findAndReturnMutableFlat(&element);
     }
-
-protected:
-    void (*fFlattenProc)(SkOrderedWriteBuffer&, const void*);
-    void (*fUnflattenProc)(SkOrderedReadBuffer&, void*);
-
-private:
-    // Layout: [ SkFlatData header, 20 bytes ] [ data ..., 4-byte aligned ]
-    static size_t SizeWithPadding(size_t flatDataSize) {
-        SkASSERT(SkIsAlign4(flatDataSize));
-        return sizeof(SkFlatData) + flatDataSize;
-    }
-
-    // Allocate a new scratch SkFlatData.  Must be sk_freed.
-    static SkFlatData* AllocScratch(size_t scratchSize) {
-        return (SkFlatData*) sk_malloc_throw(SizeWithPadding(scratchSize));
-    }
-
-    // We have to delay fWriteBuffer's initialization until its first use; fController might not
-    // be fully set up by the time we get it in the constructor.
-    void lazyWriteBufferInit() {
-        if (fWriteBufferReady) {
-            return;
-        }
-        // Without a bitmap heap, we'll flatten bitmaps into paints.  That's never what you want.
-        SkASSERT(fController->getBitmapHeap() != NULL);
-        fWriteBuffer.setBitmapHeap(fController->getBitmapHeap());
-        fWriteBuffer.setTypefaceRecorder(fController->getTypefaceSet());
-        fWriteBuffer.setNamedFactoryRecorder(fController->getNamedFactorySet());
-        fWriteBuffer.setFlags(fController->getWriteBufferFlags());
-        fWriteBufferReady = true;
-    }
-
-    // As findAndReturnFlat, but returns a mutable pointer for internal use.
-    SkFlatData* findAndReturnMutableFlat(const T& element) {
-        // Only valid until the next call to resetScratch().
-        const SkFlatData& scratch = this->resetScratch(element, fNextIndex);
-
-        SkFlatData* candidate = fHash.find(scratch);
-        if (candidate != NULL) return candidate;
-
-        SkFlatData* detached = this->detachScratch();
-        fHash.add(detached);
-        *fIndexedData.insert(fNextIndex) = detached;
-        fNextIndex++;
-        return detached;
-    }
-
-    // This reference is valid only until the next call to resetScratch() or detachScratch().
-    const SkFlatData& resetScratch(const T& element, int index) {
-        this->lazyWriteBufferInit();
-
-        // Flatten element into fWriteBuffer (using fScratch as storage).
-        fWriteBuffer.reset(fScratch->data(), fScratchSize);
-        fFlattenProc(fWriteBuffer, &element);
-        const size_t bytesWritten = fWriteBuffer.bytesWritten();
-
-        // If all the flattened bytes fit into fScratch, we can skip a call to writeToMemory.
-        if (!fWriteBuffer.wroteOnlyToStorage()) {
-            SkASSERT(bytesWritten > fScratchSize);
-            // It didn't all fit.  Copy into a larger replacement SkFlatData.
-            // We can't just realloc because it might move the pointer and confuse writeToMemory.
-            SkFlatData* larger = AllocScratch(bytesWritten);
-            fWriteBuffer.writeToMemory(larger->data());
-
-            // Carry on with this larger scratch to minimize the likelihood of future resizing.
-            sk_free(fScratch);
-            fScratchSize = bytesWritten;
-            fScratch = larger;
-        }
-
-        // The data is in fScratch now but we need to stamp its header.
-        fScratch->stampHeader(index, bytesWritten);
-        return *fScratch;
-    }
-
-    // This result is owned by fController and lives as long as it does (unless unalloc'd).
-    SkFlatData* detachScratch() {
-        // Allocate a new SkFlatData exactly big enough to hold our current scratch.
-        // We use the controller for this allocation to extend the allocation's lifetime and allow
-        // the controller to do whatever memory management it wants.
-        const size_t paddedSize = SizeWithPadding(fScratch->flatSize());
-        SkFlatData* detached = (SkFlatData*)fController->allocThrow(paddedSize);
-
-        // Copy scratch into the new SkFlatData.
-        memcpy(detached, fScratch, paddedSize);
-
-        // We can now reuse fScratch, and detached will live until fController dies.
-        return detached;
-    }
-
-    void unflatten(T* dst, const SkFlatData* element) const {
-        element->unflatten(dst,
-                           fUnflattenProc,
-                           fController->getBitmapHeap(),
-                           fController->getTypefacePlayback());
-    }
-
-    // All SkFlatData* stored in fIndexedData and fHash are owned by the controller.
-    SkAutoTUnref<SkFlatController> fController;
-    size_t fScratchSize;  // How many bytes fScratch has allocated for data itself.
-    SkFlatData* fScratch;  // Owned, must be freed with sk_free.
-    SkOrderedWriteBuffer fWriteBuffer;
-    bool fWriteBufferReady;
-
-    // We map between SkFlatData and a 1-based integer index.
-    int fNextIndex;
-
-    // For index -> SkFlatData.  fIndexedData[0] is always NULL.
-    SkTDArray<const SkFlatData*> fIndexedData;
-
-    // For SkFlatData -> cached SkFlatData, which has index().
-    SkTDynamicHash<SkFlatData, SkFlatData,
-                   SkFlatData::Identity, SkFlatData::Hash, SkFlatData::Equal> fHash;
 };
 
 ///////////////////////////////////////////////////////////////////////////////

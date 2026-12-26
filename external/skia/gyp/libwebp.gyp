@@ -81,7 +81,7 @@
               'cflags!': [
                 '-mfpu=vfpv3-d16',
               ],
-              'cflags': [ '-mfpu=neon' ],
+              'cflags': [ '-mfpu=vfpv3-d16' ],
             },{  # !(arm_version >= 7)
               'type': 'none',
             }],

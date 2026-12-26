@@ -57,12 +57,6 @@ LOCAL_C_INCLUDES := \
     $(LOCAL_PATH)/include \
     $(LOCAL_PATH)/../..
 
-ifeq ($(ARCH_ARM_HAVE_NEON),true)
-LOCAL_SRC_FILES += \
-    min_max_operations_neon.c
-LOCAL_CFLAGS += \
-    $(MY_ARM_CFLAGS_NEON)
-endif
 
 ifeq ($(TARGET_ARCH),arm)
 LOCAL_SRC_FILES += \

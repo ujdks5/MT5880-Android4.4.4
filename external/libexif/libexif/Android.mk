@@ -59,8 +59,6 @@ LOCAL_SHARED_LIBRARIES := \
 	libutils \
 	liblog
 
-LOCAL_CFLAGS += -ftrapv
-
 include $(BUILD_SHARED_LIBRARY)
 
 # WARNING: this makefile builds a shared library. Do not ever make it build

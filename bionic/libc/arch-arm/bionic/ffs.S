@@ -32,10 +32,12 @@
 #include <machine/cpu-features.h>
 
 ENTRY(ffs)
-	/* Standard trick to isolate bottom bit in r0 or 0 if r0 = 0 on entry */
- 	rsb     r1, r0, #0
- 	ands    r0, r0, r1
-	clzne	r0, r0
-	rsbne	r0, r0, #32
-	bx		lr
+	/* ARMv7: reverse the bits so the lowest set bit becomes the highest,
+	 * then CLZ gives (32 - ffs(x)); ffs(0) must be 0.  Branch-free. */
+	rbit	r0, r0
+	clz	r0, r0
+	cmp	r0, #32
+	moveq	r0, #0
+	addne	r0, r0, #1
+	bx	lr
 END(ffs)

@@ -105,63 +105,52 @@ bool MetaData::findCString(uint32_t key, const char **value) {
     return true;
 }
 
-bool MetaData::findInt32(uint32_t key, int32_t *value) {
+// Only fixed-size values share this check. Strings have variable length.
+static const void *findFixedData(const MetaData &meta, uint32_t key,
+                                 uint32_t expectedType, size_t expectedSize) {
     uint32_t type;
     const void *data;
     size_t size;
-    if (!findData(key, &type, &data, &size) || type != TYPE_INT32) {
+    if (!meta.findData(key, &type, &data, &size) || type != expectedType) {
+        return NULL;
+    }
+    CHECK_EQ(size, expectedSize);
+    return data;
+}
+
+bool MetaData::findInt32(uint32_t key, int32_t *value) {
+    const void *data = findFixedData(*this, key, TYPE_INT32, sizeof(*value));
+    if (data == NULL) {
         return false;
     }
-
-    CHECK_EQ(size, sizeof(*value));
-
-    *value = *(int32_t *)data;
-
+    memcpy(value, data, sizeof(*value));
     return true;
 }
 
 bool MetaData::findInt64(uint32_t key, int64_t *value) {
-    uint32_t type;
-    const void *data;
-    size_t size;
-    if (!findData(key, &type, &data, &size) || type != TYPE_INT64) {
+    const void *data = findFixedData(*this, key, TYPE_INT64, sizeof(*value));
+    if (data == NULL) {
         return false;
     }
-
-    CHECK_EQ(size, sizeof(*value));
-
-    *value = *(int64_t *)data;
-
+    memcpy(value, data, sizeof(*value));
     return true;
 }
 
 bool MetaData::findFloat(uint32_t key, float *value) {
-    uint32_t type;
-    const void *data;
-    size_t size;
-    if (!findData(key, &type, &data, &size) || type != TYPE_FLOAT) {
+    const void *data = findFixedData(*this, key, TYPE_FLOAT, sizeof(*value));
+    if (data == NULL) {
         return false;
     }
-
-    CHECK_EQ(size, sizeof(*value));
-
-    *value = *(float *)data;
-
+    memcpy(value, data, sizeof(*value));
     return true;
 }
 
 bool MetaData::findPointer(uint32_t key, void **value) {
-    uint32_t type;
-    const void *data;
-    size_t size;
-    if (!findData(key, &type, &data, &size) || type != TYPE_POINTER) {
+    const void *data = findFixedData(*this, key, TYPE_POINTER, sizeof(*value));
+    if (data == NULL) {
         return false;
     }
-
-    CHECK_EQ(size, sizeof(*value));
-
-    *value = *(void **)data;
-
+    memcpy(value, data, sizeof(*value));
     return true;
 }
 
@@ -169,16 +158,11 @@ bool MetaData::findRect(
         uint32_t key,
         int32_t *left, int32_t *top,
         int32_t *right, int32_t *bottom) {
-    uint32_t type;
-    const void *data;
-    size_t size;
-    if (!findData(key, &type, &data, &size) || type != TYPE_RECT) {
+    const Rect *r = static_cast<const Rect *>(
+            findFixedData(*this, key, TYPE_RECT, sizeof(Rect)));
+    if (r == NULL) {
         return false;
     }
-
-    CHECK_EQ(size, sizeof(Rect));
-
-    const Rect *r = (const Rect *)data;
     *left = r->mLeft;
     *top = r->mTop;
     *right = r->mRight;

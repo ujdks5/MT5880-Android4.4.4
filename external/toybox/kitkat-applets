@@ -1,0 +1,16 @@
+getevent
+getsebool
+hd
+iftop
+ioctl
+md5
+nandread
+newfs_msdos
+notify
+r
+restorecon
+schedtop
+setconsole
+setsebool
+smd
+wipe

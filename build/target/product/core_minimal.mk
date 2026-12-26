@@ -59,7 +59,8 @@ PRODUCT_PACKAGES += \
 
 PRODUCT_BOOT_JARS := core:conscrypt:okhttp:core-junit:bouncycastle:ext:framework:framework2:android.policy:services:apache-xml:webviewchromium
 
+# MT5880 uses Dalvik only; do not ship the unused ART runtime (libart,
+# libart-compiler, core-libart, dex2oat, oatdump).
 PRODUCT_RUNTIMES := runtime_libdvm_default
-PRODUCT_RUNTIMES += runtime_libart
 
 $(call inherit-product, $(SRC_TARGET_DIR)/product/base.mk)

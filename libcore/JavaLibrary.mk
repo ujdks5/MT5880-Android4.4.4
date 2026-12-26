@@ -101,6 +101,10 @@ include $(BUILD_JAVA_LIBRARY)
 # Create the conscrypt library
 include $(CLEAR_VARS)
 LOCAL_SRC_FILES := $(call all-main-java-files-under,crypto)
+ifeq ($(TARGET_DEVICE),mt5880)
+LOCAL_SRC_FILES := $(filter-out %/SSLContexts.java,$(LOCAL_SRC_FILES)) \
+    ../vendor/hisense/mt5880/tls/SSLContexts.java
+endif
 LOCAL_JAVA_LIBRARIES := core
 LOCAL_NO_STANDARD_LIBRARIES := true
 LOCAL_JAVACFLAGS := $(local_javac_flags)
@@ -110,6 +114,17 @@ LOCAL_MODULE := conscrypt
 LOCAL_REQUIRED_MODULES := libjavacrypto
 LOCAL_ADDITIONAL_DEPENDENCIES := $(LOCAL_PATH)/JavaLibrary.mk
 include $(BUILD_JAVA_LIBRARY)
+
+ifeq ($(TARGET_DEVICE),mt5880)
+# DexMerger keeps the first definition. Build all platform classes from source,
+# then add the mtx.conscrypt classes from the recovered KitKat DEX.
+mt5880_tls_dex := $(intermediates.COMMON)/mt5880-tls/classes.dex
+$(mt5880_tls_dex): $(built_dex) vendor/hisense/mt5880/tls/conscrypt-mtx.jar $(HOST_OUT_EXECUTABLES)/dexmerger
+	@mkdir -p $(dir $@)
+	$(hide) $(HOST_OUT_EXECUTABLES)/dexmerger $@ $(wordlist 1,2,$^)
+$(common_javalib.jar): PRIVATE_DEX_FILE := $(mt5880_tls_dex)
+$(common_javalib.jar): $(mt5880_tls_dex)
+endif
 
 # Create the conscrypt library without jarjar for tests
 include $(CLEAR_VARS)

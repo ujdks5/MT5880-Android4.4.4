@@ -556,8 +556,8 @@ void queue_all_property_triggers()
                     prop_name[length] = 0;
 
                     /* does the property exist, and match the trigger value? */
-                    property_get(prop_name, value);
-                    if (!strcmp(equals + 1, value) ||!strcmp(equals + 1, "*")) {
+                    if (property_get(prop_name, value) > 0 &&
+                            (!strcmp(equals + 1, value) || !strcmp(equals + 1, "*"))) {
                         action_add_queue_tail(act);
                     }
                 }

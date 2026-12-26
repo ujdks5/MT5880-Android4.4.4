@@ -25,8 +25,8 @@ This reduced AOSP KitKat tree targets the **Hisense LED42L288**. It builds `aosp
 
 The tested x86_64 Linux environment used Solus 4.9, GCC/G++ 15.2, GNU Make 4.4.1, JDK 7 (Zulu 7u292), Python 2.7.18 and Python 3. Install Bash, Bison, Flex, zip/unzip, OpenSSL, readelf, e2fsck, debugfs, img2simg, ADB and GNU ARM binutils. The Python 2 directory must provide a command named `python` with zlib and zipfile.
 
-- Install Android NDK r25c (25.2.9519653) and host Clang 22.1.8 at `/usr/bin/clang` and `/usr/bin/clang++`. The NDK supplies the sysroot, LLD, utilities and runtime libraries. Put GNU `arm-none-eabi-as` on PATH or set `MT5880_ARM_AS` to its absolute path.
-- Only `libclcore.bc` and `libclcore_debug.bc` use in-tree Clang 3.1 to build from source with KitKat RenderScript's `+long64` semantics and bitcode format. All other Clang calls use host 22.1.8. Some modules including parts of Bionic and LLVM retain GCC 4.7.
+- Install Android NDK r25c (25.2.9519653) and host Clang 22.1.8 at `/usr/bin/clang` and `/usr/bin/clang++`. The NDK provides the sysroot, LLD and utilities. Install system ARM GCC/G++ 15.2 and GNU ARM binutils (the `arm-none-eabi-` tools), plus `/usr/bin/llvm-objcopy` 22.
+- Only `libclcore.bc` and `libclcore_debug.bc` use in-tree Clang 3.1 to build from source with KitKat RenderScript's `+long64` semantics and bitcode format. All other Clang calls use host 22.1.8. Parts of Bionic and LLVM use the system ARM GCC/G++ 15 compilers and link with Clang and LLD.
 - Run the following from the repository root. Adjust paths to your host. To move target output to a larger volume, set `MT5880_TARGET_DIR` to a dedicated directory before the first build.
 
 ```bash

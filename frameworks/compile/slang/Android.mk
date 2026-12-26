@@ -14,6 +14,8 @@
 # limitations under the License.
 #
 
+ifneq (false,$(ANDROID_ENABLE_RENDERSCRIPT))
+
 # The prebuilt tools should be used when we are doing app-only build.
 ifeq ($(TARGET_BUILD_APPS),)
 
@@ -233,3 +235,5 @@ endif  # TARGET_BUILD_APPS
 # Include Subdirectories
 #=====================================================================
 include $(call all-makefiles-under,$(LOCAL_PATH))
+
+endif  # ANDROID_ENABLE_RENDERSCRIPT

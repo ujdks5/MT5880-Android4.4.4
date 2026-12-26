@@ -169,19 +169,6 @@
               '-march=armv7-a',
             ],
             'conditions': [
-              [ 'arm_neon == 1', {
-                'defines': [
-                  '__ARM_HAVE_NEON',
-                ],
-                'cflags': [
-                  '-mfpu=neon',
-                ],
-              }],
-              [ 'arm_neon_optional == 1', {
-                'defines': [
-                  '__ARM_HAVE_OPTIONAL_NEON_SUPPORT',
-                ],
-              }],
               [ 'skia_os != "chromeos"', {
                 'cflags': [
                   '-mfloat-abi=softfp',

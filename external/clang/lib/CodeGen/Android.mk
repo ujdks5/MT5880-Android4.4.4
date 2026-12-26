@@ -9,8 +9,7 @@ clang_codegen_TBLGEN_TABLES := \
   DiagnosticCommonKinds.inc \
   DiagnosticFrontendKinds.inc \
   DiagnosticSemaKinds.inc \
-  StmtNodes.inc \
-  arm_neon.inc
+  StmtNodes.inc
 
 clang_codegen_SRC_FILES := \
   BackendUtil.cpp \

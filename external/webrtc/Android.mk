@@ -52,12 +52,6 @@ LOCAL_WHOLE_STATIC_LIBRARIES := \
     libwebrtc_aecm \
     libwebrtc_system_wrappers
 
-# Add Neon libraries.
-ifeq ($(WEBRTC_BUILD_NEON_LIBS),true)
-LOCAL_WHOLE_STATIC_LIBRARIES += \
-    libwebrtc_aecm_neon \
-    libwebrtc_ns_neon
-endif
 
 LOCAL_STATIC_LIBRARIES := \
     libprotobuf-cpp-2.3.0-lite
@@ -87,10 +81,6 @@ LOCAL_WHOLE_STATIC_LIBRARIES := \
     libwebrtc_isacfix \
     libwebrtc_spl \
     libwebrtc_system_wrappers
-ifeq ($(WEBRTC_BUILD_NEON_LIBS),true)
-LOCAL_WHOLE_STATIC_LIBRARIES += \
-    libwebrtc_isacfix_neon
-endif
 
 LOCAL_STATIC_LIBRARIES := \
     libprotobuf-cpp-2.3.0-lite
@@ -119,10 +109,6 @@ LOCAL_WHOLE_STATIC_LIBRARIES := \
     libwebrtc_isacfix_gnustl_static \
     libwebrtc_spl_gnustl_static \
     libwebrtc_system_wrappers_gnustl_static
-ifeq ($(WEBRTC_BUILD_NEON_LIBS),true)
-LOCAL_WHOLE_STATIC_LIBRARIES += \
-    libwebrtc_isacfix_neon_gnustl_static
-endif
 
 LOCAL_STATIC_LIBRARIES := \
     libprotobuf-cpp-2.3.0-lite

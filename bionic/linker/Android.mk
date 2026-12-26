@@ -17,6 +17,10 @@ LOCAL_SRC_FILES:= \
     rt.cpp
 
 LOCAL_LDFLAGS := -shared -Wl,--exclude-libs,ALL
+ifeq ($(TARGET_DEVICE),mt5880)
+# Self-relocation runs before the KitKat linker can search other DSOs.
+LOCAL_LDFLAGS += -Wl,-Bsymbolic
+endif
 
 LOCAL_CFLAGS += -fno-stack-protector \
         -Wstrict-overflow=5 \
@@ -77,6 +81,10 @@ $(linked_module): $(TARGET_CRTBEGIN_STATIC_O) $(all_objects) $(all_libraries) $(
 	$(transform-o-to-static-executable)
 	@echo "target PrefixSymbols: $(PRIVATE_MODULE) ($@)"
 	$(hide) $(TARGET_OBJCOPY) --prefix-symbols=__dl_ $@
+ifdef mt5880_check_d16
+	# Keep ARM mapping symbols readable for instruction checks before stripping.
+	$(hide) $(TARGET_OBJCOPY) $(foreach s,a t d,'--redefine-sym=__dl_$$$(s)=$$$(s)') $@
+endif
 
 #
 # end of BUILD_EXECUTABLE hack

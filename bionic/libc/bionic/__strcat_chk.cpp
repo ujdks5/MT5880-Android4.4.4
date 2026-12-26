@@ -48,17 +48,13 @@ extern "C" char* __strcat_chk(
 {
     char* save = dest;
     size_t dest_len = __strlen_chk(dest, dest_buf_size);
+    size_t src_len = strlen(src) + 1;
 
-    dest += dest_len;
-    dest_buf_size -= dest_len;
-
-    while ((*dest++ = *src++) != '\0') {
-        dest_buf_size--;
-        if (__predict_false(dest_buf_size == 0)) {
-            __fortify_chk_fail("strcat buffer overflow",
-                               BIONIC_EVENT_STRCAT_BUFFER_OVERFLOW);
-        }
+    if (__predict_false(src_len > dest_buf_size - dest_len)) {
+        __fortify_chk_fail("strcat buffer overflow",
+                           BIONIC_EVENT_STRCAT_BUFFER_OVERFLOW);
     }
 
+    memcpy(dest + dest_len, src, src_len);
     return save;
 }

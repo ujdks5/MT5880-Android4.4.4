@@ -36,7 +36,6 @@ LOCAL_SRC_FILES := \
         ../dsp/cpu.c \
         ../dsp/cpu-features.c \
         ../dsp/enc.c \
-        ../dsp/enc_neon.c \
         ../dsp/enc_sse2.c \
         ../dsp/lossless.c \
         ../dsp/yuv.c \

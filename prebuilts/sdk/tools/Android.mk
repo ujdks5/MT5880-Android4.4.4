@@ -123,6 +123,8 @@ $(LOCAL_BUILT_MODULE): $(LOCAL_PATH)/dx | $(ACP)
 
 endif # TARGET_BUILD_APPS or TARGET_BUILD_PDK
 
+ifneq (false,$(ANDROID_ENABLE_RENDERSCRIPT))
+
 # Only use these prebuilts in unbundled branches
 # Don't use prebuilts in PDK
 
@@ -208,3 +210,5 @@ include $(BUILD_PREBUILT)
 ##################################
 
 endif # TARGET_BUILD_APPS only
+
+endif # ANDROID_ENABLE_RENDERSCRIPT

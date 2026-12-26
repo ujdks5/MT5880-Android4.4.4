@@ -8,6 +8,5 @@ add_tablegen(clang-tblgen CLANG
   ClangCommentHTMLTagsEmitter.cpp
   ClangDiagnosticsEmitter.cpp
   ClangSACheckersEmitter.cpp
-  NeonEmitter.cpp
   TableGen.cpp
   )

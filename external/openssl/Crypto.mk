@@ -6,6 +6,14 @@ local_additional_dependencies := $(LOCAL_PATH)/android-config.mk $(LOCAL_PATH)/C
 
 include $(LOCAL_PATH)/Crypto-config.mk
 
+# Both the C dispatch and the preprocessed assembler must agree.
+crypto_target_asflags :=
+ifeq ($(TARGET_ARCH),arm)
+ifneq (,$(filter true 1,$(strip $(USE_NDK_CLANG))))
+crypto_target_asflags += -no-integrated-as
+endif
+endif
+
 #######################################
 # target static library
 include $(CLEAR_VARS)
@@ -24,9 +32,7 @@ endif
 
 LOCAL_SRC_FILES += $(target_src_files)
 LOCAL_CFLAGS += $(target_c_flags)
-ifneq (,$(filter true 1,$(strip $(USE_NDK_CLANG))))
-LOCAL_ASFLAGS += -mfpu=neon -no-integrated-as
-endif
+LOCAL_ASFLAGS += $(crypto_target_asflags)
 LOCAL_C_INCLUDES += $(target_c_includes)
 LOCAL_MODULE_TAGS := optional
 LOCAL_MODULE:= libcrypto_static
@@ -52,9 +58,7 @@ LOCAL_LDFLAGS += -ldl
 
 LOCAL_SRC_FILES += $(target_src_files)
 LOCAL_CFLAGS += $(target_c_flags)
-ifneq (,$(filter true 1,$(strip $(USE_NDK_CLANG))))
-LOCAL_ASFLAGS += -mfpu=neon -no-integrated-as
-endif
+LOCAL_ASFLAGS += $(crypto_target_asflags)
 LOCAL_C_INCLUDES += $(target_c_includes)
 LOCAL_MODULE_TAGS := optional
 LOCAL_MODULE:= libcrypto

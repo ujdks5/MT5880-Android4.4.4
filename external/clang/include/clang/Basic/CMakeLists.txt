@@ -28,7 +28,3 @@ clang_tablegen(AttrList.inc -gen-clang-attr-list
   SOURCE Attr.td
   TARGET ClangAttrList)
 
-# ARM NEON
-clang_tablegen(arm_neon.inc -gen-arm-neon-sema
-  SOURCE arm_neon.td
-  TARGET ClangARMNeon)

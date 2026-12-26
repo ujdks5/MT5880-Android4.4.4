@@ -27,20 +27,49 @@
  * SUCH DAMAGE.
  */
 
+#include <stdint.h>
 #include <string.h>
 #include "libc_logging.h"
 
+/* SWAR test for a zero byte in a little-endian 32-bit word. */
+#define HASZERO(x) (((x) - 0x01010101u) & ~(x) & 0x80808080u)
+
 extern "C" char* __strchr_chk(const char* p, int ch, size_t s_len) {
+  const unsigned char c = static_cast<unsigned char>(ch);
+  const uint32_t pattern = c * 0x01010101u;
+
+  /* Align to a word boundary one byte at a time, preserving the bound. */
+  while ((reinterpret_cast<uintptr_t>(p) & 3) != 0) {
+    if (__predict_false(s_len == 0)) {
+      __fortify_chk_fail("read beyond buffer", 0);
+    }
+    if (*p == static_cast<char>(c)) return const_cast<char*>(p);
+    if (*p == '\0') return NULL;
+    ++p;
+    --s_len;
+  }
+
+  while (s_len >= 4) {
+    uint32_t w;
+    __builtin_memcpy(&w, p, sizeof(w));
+    uint32_t mask = HASZERO(w) | HASZERO(w ^ pattern);
+    if (mask != 0) {
+      size_t offset = __builtin_ctz(mask) >> 3;
+      if (p[offset] == static_cast<char>(c)) {
+        return const_cast<char*>(p + offset);
+      }
+      return NULL;
+    }
+    p += 4;
+    s_len -= 4;
+  }
+
   for (;; ++p, s_len--) {
     if (__predict_false(s_len == 0)) {
       __fortify_chk_fail("read beyond buffer", 0);
     }
-    if (*p == static_cast<char>(ch)) {
-      return const_cast<char*>(p);
-    }
-    if (*p == '\0') {
-      return NULL;
-    }
+    if (*p == static_cast<char>(c)) return const_cast<char*>(p);
+    if (*p == '\0') return NULL;
   }
   /* NOTREACHED */
 }

@@ -46,6 +46,7 @@
 
 #include <machine/cpu-features.h>
 #include <machine/asm.h>
+#include "libc_events.h"
 
         .syntax         unified
 
@@ -404,3 +405,28 @@ miscopy_24_8:   miscopy pull=24 push=8 shiftleft=lsl shiftright=lsr
 #endif  /* not __ARM_FEATURE_UNALIGNED  */
 
 END(memcpy)
+
+        /* Fortify wrapper: bounds check then tail-call straight into memcpy. */
+        .arm
+ENTRY(__memcpy_chk)
+        cmp     r2, r3
+        bhi     .Lmemcpy_chk_fail
+        b       memcpy
+
+.Lmemcpy_chk_fail:
+        ldr     r0, .Lmemcpy_chk_message
+        ldr     r1, .Lmemcpy_chk_code
+.Lmemcpy_chk_call:
+        add     r0, pc
+        b       __fortify_chk_fail
+.Lmemcpy_chk_code:
+        .word   BIONIC_EVENT_MEMCPY_BUFFER_OVERFLOW
+.Lmemcpy_chk_message:
+        .word   memcpy_error_string-(.Lmemcpy_chk_call+8)
+
+END(__memcpy_chk)
+
+        .section .rodata
+        .align 2
+memcpy_error_string:
+        .asciz  "memcpy buffer overflow"

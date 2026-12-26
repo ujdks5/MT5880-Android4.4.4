@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Use the system ARM compiler with KitKat headers. The bare-metal linker
+# cannot produce Android DSOs, so retain the platform's Clang/LLD link step.
+set -eu
+case " $* " in
+    *' -c '*|*' -E '*|*' -S '*|*' -M '*|*' -MM '*|*' -print-'*) ;;
+    *) exec "$(dirname "$0")/ndk-clang-cxx" "$@" ;;
+esac
+flags=(-D__ANDROID__ -D__linux__ -D__linux -Dlinux -D__unix__ -D__unix -Dunix
+       -fPIC -fno-short-enums -fno-builtin-sin)
+if [[ ${0##*/} == gcc15-cxx ]]; then
+    cc=arm-none-eabi-g++
+    flags+=(-nostdinc++ -std=gnu++98 -fpermissive)
+else
+    cc=arm-none-eabi-gcc
+    flags+=(-std=gnu11 -Wno-error=implicit-function-declaration
+            -Wno-error=incompatible-pointer-types -Wno-error=int-conversion)
+fi
+exec "$cc" "${flags[@]}" "$@" -march=armv7-a -mfloat-abi=softfp -mfpu=vfpv3-d16 -mtune=cortex-a9 -Wno-error

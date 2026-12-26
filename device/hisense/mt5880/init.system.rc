@@ -54,6 +54,11 @@ service mt_input /system/bin/tv-input /mnt/mt5880-ics
     oneshot
     seclabel u:r:init:s0
 
+# DTV may become ready after the framework has booted in fallback mode.
+# The helper checks both properties before opening the input device.
+on property:sys.mt5880.dtv=ready
+    start mt_standby
+
 on property:sys.boot_completed=1
     start mt_standby
 

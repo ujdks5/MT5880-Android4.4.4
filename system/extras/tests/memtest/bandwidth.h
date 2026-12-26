@@ -47,7 +47,6 @@ public:
         return true;
     }
 
-    bool canRun() { return !usesNeon() || isNeonSupported(); }
 
     virtual bool setSize(size_t size) = 0;
 
@@ -55,14 +54,7 @@ public:
 
     virtual bool verify() = 0;
 
-    virtual bool usesNeon() { return false; }
 
-    bool isNeonSupported() {
-#if defined(__ARM_NEON__)
-        return true;
-#else
-        return false;
-#endif
     }
 
     // Accessors/mutators.
@@ -264,39 +256,10 @@ public:
 
     const char *getName() { return "vld1/vst1"; }
 
-    bool usesNeon() { return true; }
 
 protected:
     // Copy using vld1/vst1 instructions.
     void bench(size_t num_loops) {
-#if defined(__ARM_NEON__)
-        asm volatile(
-            "stmfd sp!, {r0,r1,r2,r3,r4}\n"
-
-            "mov r0, %0\n"
-            "mov r1, %1\n"
-            "mov r2, %2\n"
-            "mov r3, %3\n"
-
-            "0:\n"
-            "mov r4, r2, lsr #6\n"
-
-            "1:\n"
-            "vld1.8 {d0-d3}, [r0]!\n"
-            "vld1.8 {d4-d7}, [r0]!\n"
-            "subs r4, r4, #1\n"
-            "vst1.8 {d0-d3}, [r1:128]!\n"
-            "vst1.8 {d4-d7}, [r1:128]!\n"
-            "bgt 1b\n"
-
-            "sub r0, r0, r2\n"
-            "sub r1, r1, r2\n"
-            "subs r3, r3, #1\n"
-            "bgt 0b\n"
-
-            "ldmfd sp!, {r0,r1,r2,r3,r4}\n"
-        :: "r" (_src), "r" (_dst), "r" (_size), "r" (num_loops) : "r0", "r1", "r2", "r3");
-#endif
     }
 };
 
@@ -307,53 +270,10 @@ public:
 
     const char *getName() { return "vldr/vstr"; }
 
-    bool usesNeon() { return true; }
 
 protected:
     // Copy using vldr/vstr instructions.
     void bench(size_t num_loops) {
-#if defined(__ARM_NEON__)
-        asm volatile(
-            "stmfd sp!, {r0,r1,r2,r3,r4}\n"
-
-            "mov r0, %0\n"
-            "mov r1, %1\n"
-            "mov r2, %2\n"
-            "mov r3, %3\n"
-
-            "0:\n"
-            "mov r4, r2, lsr #6\n"
-
-            "1:\n"
-            "vldr d0, [r0, #0]\n"
-            "subs r4, r4, #1\n"
-            "vldr d1, [r0, #8]\n"
-            "vstr d0, [r1, #0]\n"
-            "vldr d0, [r0, #16]\n"
-            "vstr d1, [r1, #8]\n"
-            "vldr d1, [r0, #24]\n"
-            "vstr d0, [r1, #16]\n"
-            "vldr d0, [r0, #32]\n"
-            "vstr d1, [r1, #24]\n"
-            "vldr d1, [r0, #40]\n"
-            "vstr d0, [r1, #32]\n"
-            "vldr d0, [r0, #48]\n"
-            "vstr d1, [r1, #40]\n"
-            "vldr d1, [r0, #56]\n"
-            "vstr d0, [r1, #48]\n"
-            "add r0, r0, #64\n"
-            "vstr d1, [r1, #56]\n"
-            "add r1, r1, #64\n"
-            "bgt 1b\n"
-
-            "sub r0, r0, r2\n"
-            "sub r1, r1, r2\n"
-            "subs r3, r3, #1\n"
-            "bgt 0b\n"
-
-            "ldmfd sp!, {r0,r1,r2,r3,r4}\n"
-        :: "r" (_src), "r" (_dst), "r" (_size), "r" (num_loops) : "r0", "r1", "r2", "r3");
-#endif
     }
 };
 
@@ -364,37 +284,10 @@ public:
 
     const char *getName() { return "vldmia/vstmia"; }
 
-    bool usesNeon() { return true; }
 
 protected:
     // Copy using vldmia/vstmia instructions.
     void bench(size_t num_loops) {
-#if defined(__ARM_NEON__)
-        asm volatile(
-            "stmfd sp!, {r0,r1,r2,r3,r4}\n"
-
-            "mov r0, %0\n"
-            "mov r1, %1\n"
-            "mov r2, %2\n"
-            "mov r3, %3\n"
-
-            "0:\n"
-            "mov r4, r2, lsr #6\n"
-
-            "1:\n"
-            "vldmia r0!, {d0-d7}\n"
-            "subs r4, r4, #1\n"
-            "vstmia r1!, {d0-d7}\n"
-            "bgt 1b\n"
-
-            "sub r0, r0, r2\n"
-            "sub r1, r1, r2\n"
-            "subs r3, r3, #1\n"
-            "bgt 0b\n"
-
-            "ldmfd sp!, {r0,r1,r2,r3,r4}\n"
-        :: "r" (_src), "r" (_dst), "r" (_size), "r" (num_loops) : "r0", "r1", "r2", "r3");
-#endif
     }
 };
 
@@ -577,41 +470,10 @@ public:
 
     const char *getName() { return "vst1"; }
 
-    bool usesNeon() { return true; }
 
 protected:
     // Write a given value using vst.
     void bench(size_t num_loops) {
-#if defined(__ARM_NEON__)
-        asm volatile(
-            "stmfd sp!, {r0,r1,r2,r3,r4}\n"
-
-            "mov r0, %0\n"
-            "mov r1, %1\n"
-            "mov r2, %2\n"
-            "mov r4, #0\n"
-
-            "0:\n"
-            "mov r3, r1, lsr #5\n"
-
-            "add r4, r4, #1\n"
-            "vdup.8 d0, r4\n"
-            "vmov d1, d0\n"
-            "vmov d2, d0\n"
-            "vmov d3, d0\n"
-
-            "1:\n"
-            "subs r3, r3, #1\n"
-            "vst1.8 {d0-d3}, [r0:128]!\n"
-            "bgt 1b\n"
-
-            "sub r0, r0, r1\n"
-            "subs r2, r2, #1\n"
-            "bgt 0b\n"
-
-            "ldmfd sp!, {r0,r1,r2,r3,r4}\n"
-        :: "r" (_buffer), "r" (_size), "r" (num_loops) : "r0", "r1", "r2");
-#endif
     }
 };
 
@@ -622,45 +484,10 @@ public:
 
     const char *getName() { return "vstr"; }
 
-    bool usesNeon() { return true; }
 
 protected:
     // Write a given value using vst.
     void bench(size_t num_loops) {
-#if defined(__ARM_NEON__)
-        asm volatile(
-            "stmfd sp!, {r0,r1,r2,r3,r4}\n"
-
-            "mov r0, %0\n"
-            "mov r1, %1\n"
-            "mov r2, %2\n"
-            "mov r4, #0\n"
-
-            "0:\n"
-            "mov r3, r1, lsr #5\n"
-
-            "add r4, r4, #1\n"
-            "vdup.8 d0, r4\n"
-            "vmov d1, d0\n"
-            "vmov d2, d0\n"
-            "vmov d3, d0\n"
-
-            "1:\n"
-            "vstr d0, [r0, #0]\n"
-            "subs r3, r3, #1\n"
-            "vstr d1, [r0, #8]\n"
-            "vstr d0, [r0, #16]\n"
-            "vstr d1, [r0, #24]\n"
-            "add r0, r0, #32\n"
-            "bgt 1b\n"
-
-            "sub r0, r0, r1\n"
-            "subs r2, r2, #1\n"
-            "bgt 0b\n"
-
-            "ldmfd sp!, {r0,r1,r2,r3,r4}\n"
-        :: "r" (_buffer), "r" (_size), "r" (num_loops) : "r0", "r1", "r2");
-#endif
     }
 };
 
@@ -671,41 +498,10 @@ public:
 
     const char *getName() { return "vstmia"; }
 
-    bool usesNeon() { return true; }
 
 protected:
     // Write a given value using vstmia.
     void bench(size_t num_loops) {
-#if defined(__ARM_NEON__)
-        asm volatile(
-            "stmfd sp!, {r0,r1,r2,r3,r4}\n"
-
-            "mov r0, %0\n"
-            "mov r1, %1\n"
-            "mov r2, %2\n"
-            "mov r4, #0\n"
-
-            "0:\n"
-            "mov r3, r1, lsr #5\n"
-
-            "add r4, r4, #1\n"
-            "vdup.8 d0, r4\n"
-            "vmov d1, d0\n"
-            "vmov d2, d0\n"
-            "vmov d3, d0\n"
-
-            "1:\n"
-            "subs r3, r3, #1\n"
-            "vstmia r0!, {d0-d3}\n"
-            "bgt 1b\n"
-
-            "sub r0, r0, r1\n"
-            "subs r2, r2, #1\n"
-            "bgt 0b\n"
-
-            "ldmfd sp!, {r0,r1,r2,r3,r4}\n"
-        :: "r" (_buffer), "r" (_size), "r" (num_loops) : "r0", "r1", "r2");
-#endif
     }
 };
 
@@ -803,34 +599,10 @@ public:
 
     const char *getName() { return "vld1"; }
 
-    bool usesNeon() { return true; }
 
 protected:
     // Write a given value using vst.
     void bench(size_t num_loops) {
-#if defined(__ARM_NEON__)
-        asm volatile(
-            "stmfd sp!, {r0,r1,r2,r3}\n"
-
-            "mov r0, %0\n"
-            "mov r1, %1\n"
-            "mov r2, %2\n"
-
-            "0:\n"
-            "mov r3, r1, lsr #5\n"
-
-            "1:\n"
-            "subs r3, r3, #1\n"
-            "vld1.8 {d0-d3}, [r0:128]!\n"
-            "bgt 1b\n"
-
-            "sub r0, r0, r1\n"
-            "subs r2, r2, #1\n"
-            "bgt 0b\n"
-
-            "ldmfd sp!, {r0,r1,r2,r3}\n"
-        :: "r" (_buffer), "r" (_size), "r" (num_loops) : "r0", "r1", "r2");
-#endif
     }
 };
 
@@ -841,38 +613,10 @@ public:
 
     const char *getName() { return "vldr"; }
 
-    bool usesNeon() { return true; }
 
 protected:
     // Write a given value using vst.
     void bench(size_t num_loops) {
-#if defined(__ARM_NEON__)
-        asm volatile(
-            "stmfd sp!, {r0,r1,r2,r3}\n"
-
-            "mov r0, %0\n"
-            "mov r1, %1\n"
-            "mov r2, %2\n"
-
-            "0:\n"
-            "mov r3, r1, lsr #5\n"
-
-            "1:\n"
-            "vldr d0, [r0, #0]\n"
-            "subs r3, r3, #1\n"
-            "vldr d1, [r0, #8]\n"
-            "vldr d0, [r0, #16]\n"
-            "vldr d1, [r0, #24]\n"
-            "add r0, r0, #32\n"
-            "bgt 1b\n"
-
-            "sub r0, r0, r1\n"
-            "subs r2, r2, #1\n"
-            "bgt 0b\n"
-
-            "ldmfd sp!, {r0,r1,r2,r3}\n"
-        :: "r" (_buffer), "r" (_size), "r" (num_loops) : "r0", "r1", "r2");
-#endif
     }
 };
 
@@ -884,34 +628,10 @@ public:
 
     const char *getName() { return "vldmia"; }
 
-    bool usesNeon() { return true; }
 
 protected:
     // Write a given value using vstmia.
     void bench(size_t num_loops) {
-#if defined(__ARM_NEON__)
-        asm volatile(
-            "stmfd sp!, {r0,r1,r2,r3}\n"
-
-            "mov r0, %0\n"
-            "mov r1, %1\n"
-            "mov r2, %2\n"
-
-            "0:\n"
-            "mov r3, r1, lsr #5\n"
-
-            "1:\n"
-            "subs r3, r3, #1\n"
-            "vldmia r0!, {d0-d3}\n"
-            "bgt 1b\n"
-
-            "sub r0, r0, r1\n"
-            "subs r2, r2, #1\n"
-            "bgt 0b\n"
-
-            "ldmfd sp!, {r0,r1,r2,r3}\n"
-        :: "r" (_buffer), "r" (_size), "r" (num_loops) : "r0", "r1", "r2");
-#endif
     }
 };
 

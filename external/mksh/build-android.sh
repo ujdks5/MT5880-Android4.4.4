@@ -2,7 +2,7 @@
 # Build unmodified mksh R59c against the KitKat API, out of tree.
 set -eu
 src=$(cd "$(dirname "$0")" && pwd)
-ndk=${NDK_R25C:-$HOME/Android/Sdk/ndk/25.2.9519653}/toolchains/llvm/prebuilt/linux-x86_64
+ndk=${NDK_R25C:-$(if [[ -f "$HOME/Android/Sdk/ndk/25.2.9519653/source.properties" ]]; then echo "$HOME/Android/Sdk/ndk/25.2.9519653"; else echo "$HOME/下载/xbmc-build/ndk/android-ndk-r25c"; fi)}/toolchains/llvm/prebuilt/linux-x86_64
 builtins=$ndk/lib64/clang/14.0.7/lib/linux/libclang_rt.builtins-arm-android.a
 test -f "$builtins"
 crt=$(cd "$2" && pwd)

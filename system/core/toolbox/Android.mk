@@ -1,4 +1,16 @@
 LOCAL_PATH:= $(call my-dir)
+ifeq ($(TARGET_DEVICE),mt5880)
+# KitKat-only command implementations, linked directly into Toybox. In
+# particular, hd has legacy options and restorecon uses the API 19 signature.
+include $(CLEAR_VARS)
+LOCAL_MODULE := libtoybox_kitkat
+kitkat_commands := $(shell cat external/toybox/kitkat-applets)
+LOCAL_SRC_FILES := $(addsuffix .c,$(kitkat_commands))
+LOCAL_CFLAGS := $(foreach cmd,$(kitkat_commands),-D$(cmd)_main=kitkat_$(cmd)_main)
+LOCAL_C_INCLUDES := bionic/libc/bionic external/libselinux/include
+LOCAL_ADDITIONAL_DEPENDENCIES := external/toybox/kitkat-applets
+include $(BUILD_STATIC_LIBRARY)
+else
 include $(CLEAR_VARS)
 
 TOOLS := \
@@ -120,8 +132,7 @@ $(SYMLINKS): TOOLBOX_BINARY := $(LOCAL_MODULE)
 $(SYMLINKS): $(LOCAL_INSTALLED_MODULE) $(LOCAL_PATH)/Android.mk
 	@echo "Symlink: $@ -> $(TOOLBOX_BINARY)"
 	@mkdir -p $(dir $@)
-	@rm -rf $@
-	$(hide) ln -sf $(TOOLBOX_BINARY) $@
+	$(hide) ln -sfn $(TOOLBOX_BINARY) $@
 
 ALL_DEFAULT_INSTALLED_MODULES += $(SYMLINKS)
 
@@ -129,3 +140,5 @@ ALL_DEFAULT_INSTALLED_MODULES += $(SYMLINKS)
 # local module name
 ALL_MODULES.$(LOCAL_MODULE).INSTALLED := \
     $(ALL_MODULES.$(LOCAL_MODULE).INSTALLED) $(SYMLINKS)
+
+endif

@@ -1955,7 +1955,8 @@ void dvmInterpret(Thread* self, const Method* method, JValue* pResult)
         stdInterp = dvmMterpStd;
 #endif
     else
-        stdInterp = dvmInterpretPortable;
+        /* Portable C interpreter removed: always use ARMv7-A assembly mterp. */
+        stdInterp = dvmMterpStd;
 
     // Call the interpreter
     (*stdInterp)(self);

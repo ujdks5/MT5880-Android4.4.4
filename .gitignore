@@ -18,3 +18,7 @@
 /build/target/product/security/*.pk8
 /build/target/product/security/*.x509.pem
 /build/target/product/security/.keys.*/
+
+# MT5880 local build artifacts
+/device/out/
+*.core

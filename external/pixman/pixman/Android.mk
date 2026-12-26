@@ -41,14 +41,6 @@ LOCAL_SRC_FILES := \
 	pixman-trap.c \
 	pixman-utils.c
 
-ifeq ($(strip $(TARGET_ARCH)),arm)
-	# Will only be used if runtime detection reports NEON capabilities
-	LOCAL_CFLAGS += -DUSE_ARM_NEON
-	LOCAL_SRC_FILES += \
-		pixman-arm-neon.c \
-		pixman-arm-neon-asm.S \
-		pixman-arm-neon-asm-bilinear.S
-endif
 
 LOCAL_STATIC_LIBRARIES := cpufeatures
 

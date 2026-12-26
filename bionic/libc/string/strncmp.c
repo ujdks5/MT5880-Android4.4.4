@@ -30,14 +30,46 @@
  */
 
 #if !defined(_KERNEL) && !defined(_STANDALONE)
+#include <stdint.h>
 #include <string.h>
 #else
 #include <lib/libkern/libkern.h>
 #endif
 
+#ifndef _KERNEL
+#define HASZERO(x) (((x) - 0x01010101u) & ~(x) & 0x80808080u)
+#endif
+
 int
 strncmp(const char *s1, const char *s2, size_t n)
 {
+#ifndef _KERNEL
+	const unsigned char* p1 = (const unsigned char*)s1;
+	const unsigned char* p2 = (const unsigned char*)s2;
+
+	while (n >= 4) {
+		uint32_t w1, w2;
+		__builtin_memcpy(&w1, p1, sizeof(w1));
+		__builtin_memcpy(&w2, p2, sizeof(w2));
+		if (w1 != w2 || HASZERO(w1) != 0) {
+			/* Locate the first differing byte or terminator. */
+			for (int i = 0; i < 4; ++i) {
+				if (p1[i] != p2[i] || p1[i] == 0)
+					return (int)p1[i] - (int)p2[i];
+			}
+		}
+		p1 += 4;
+		p2 += 4;
+		n -= 4;
+	}
+	while (n-- != 0) {
+		if (*p1 != *p2 || *p1 == 0)
+			return (int)*p1 - (int)*p2;
+		++p1;
+		++p2;
+	}
+	return 0;
+#else
 	if (n == 0)
 		return (0);
 	do {
@@ -47,4 +79,5 @@ strncmp(const char *s1, const char *s2, size_t n)
 			break;
 	} while (--n != 0);
 	return (0);
+#endif
 }

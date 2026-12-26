@@ -21,7 +21,7 @@
 #include <assert.h>
 #include <cutils/properties.h>
 #include <utils/Log.h>
-#include <utils/String8.h>
+#include <string.h>
 
 #include "jni.h"
 #include "JNIHelp.h"
@@ -33,39 +33,33 @@
 
 namespace android {
 
-struct levels_t {
-    jint verbose;
-    jint debug;
-    jint info;
-    jint warn;
-    jint error;
-    jint assert;
-};
-static levels_t levels;
+enum LevelIndex { kVerbose, kDebug, kInfo, kWarn, kError, kAssert, LEVEL_COUNT };
+static jint levels[LEVEL_COUNT];
 
 static int toLevel(const char* value)
 {
     switch (value[0]) {
-        case 'V': return levels.verbose;
-        case 'D': return levels.debug;
-        case 'I': return levels.info;
-        case 'W': return levels.warn;
-        case 'E': return levels.error;
-        case 'A': return levels.assert;
+        case 'V': return levels[kVerbose];
+        case 'D': return levels[kDebug];
+        case 'I': return levels[kInfo];
+        case 'W': return levels[kWarn];
+        case 'E': return levels[kError];
+        case 'A': return levels[kAssert];
         case 'S': return -1; // SUPPRESS
     }
-    return levels.info;
+    return levels[kInfo];
 }
 
-static jboolean isLoggable(const char* tag, jint level) {
-    String8 key;
-    key.append(LOG_NAMESPACE);
-    key.append(tag);
+static jboolean isLoggable(const char* tag, size_t length, jint level) {
+    char key[PROPERTY_KEY_MAX];
+    if (length > sizeof(key) - sizeof(LOG_NAMESPACE)) {
+        return false;
+    }
+    memcpy(key, LOG_NAMESPACE, sizeof(LOG_NAMESPACE) - 1);
+    memcpy(key + sizeof(LOG_NAMESPACE) - 1, tag, length + 1);
 
     char buf[PROPERTY_VALUE_MAX];
-    if (property_get(key.string(), buf, "") <= 0) {
-        buf[0] = '\0';
-    }
+    property_get(key, buf, "");
 
     int logLevel = toLevel(buf);
     return logLevel >= 0 && level >= logLevel;
@@ -83,14 +77,15 @@ static jboolean android_util_Log_isLoggable(JNIEnv* env, jobject clazz, jstring 
     }
 
     jboolean result = false;
-    if ((strlen(chars)+sizeof(LOG_NAMESPACE)) > PROPERTY_KEY_MAX) {
+    const size_t length = strlen(chars);
+    if (length > PROPERTY_KEY_MAX - sizeof(LOG_NAMESPACE)) {
         char buf2[200];
         snprintf(buf2, sizeof(buf2), "Log tag \"%s\" exceeds limit of %d characters\n",
                 chars, PROPERTY_KEY_MAX - sizeof(LOG_NAMESPACE));
 
         jniThrowException(env, "java/lang/IllegalArgumentException", buf2);
     } else {
-        result = isLoggable(chars, level);
+        result = isLoggable(chars, length, level);
     }
 
     env->ReleaseStringUTFChars(tag, chars);
@@ -98,7 +93,7 @@ static jboolean android_util_Log_isLoggable(JNIEnv* env, jobject clazz, jstring 
 }
 
 bool android_util_Log_isVerboseLogEnabled(const char* tag) {
-    return isLoggable(tag, levels.verbose);
+    return isLoggable(tag, strlen(tag), levels[kVerbose]);
 }
 
 /*
@@ -152,12 +147,12 @@ int register_android_util_Log(JNIEnv* env)
         return -1;
     }
 
-    levels.verbose = env->GetStaticIntField(clazz, env->GetStaticFieldID(clazz, "VERBOSE", "I"));
-    levels.debug = env->GetStaticIntField(clazz, env->GetStaticFieldID(clazz, "DEBUG", "I"));
-    levels.info = env->GetStaticIntField(clazz, env->GetStaticFieldID(clazz, "INFO", "I"));
-    levels.warn = env->GetStaticIntField(clazz, env->GetStaticFieldID(clazz, "WARN", "I"));
-    levels.error = env->GetStaticIntField(clazz, env->GetStaticFieldID(clazz, "ERROR", "I"));
-    levels.assert = env->GetStaticIntField(clazz, env->GetStaticFieldID(clazz, "ASSERT", "I"));
+    static const char* const names[] = {
+        "VERBOSE", "DEBUG", "INFO", "WARN", "ERROR", "ASSERT"
+    };
+    for (size_t i = 0; i < NELEM(names); ++i) {
+        levels[i] = env->GetStaticIntField(clazz, env->GetStaticFieldID(clazz, names[i], "I"));
+    }
 
     return AndroidRuntime::registerNativeMethods(env, "android/util/Log", gMethods, NELEM(gMethods));
 }

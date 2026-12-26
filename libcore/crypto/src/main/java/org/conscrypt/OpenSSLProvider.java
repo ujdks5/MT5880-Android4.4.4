@@ -42,14 +42,7 @@ public final class OpenSSLProvider extends Provider {
         final String prefix = getClass().getPackage().getName() + ".";
 
         /* === SSL Contexts === */
-        final String classOpenSSLContextImpl = prefix + "OpenSSLContextImpl";
-        put("SSLContext.SSL", classOpenSSLContextImpl);
-        put("SSLContext.SSLv3", classOpenSSLContextImpl);
-        put("SSLContext.TLS", classOpenSSLContextImpl);
-        put("SSLContext.TLSv1", classOpenSSLContextImpl);
-        put("SSLContext.TLSv1.1", classOpenSSLContextImpl);
-        put("SSLContext.TLSv1.2", classOpenSSLContextImpl);
-        put("SSLContext.Default", prefix + "DefaultSSLContextImpl");
+        SSLContexts.register(this, prefix);
 
         /* === Message Digests === */
         put("MessageDigest.SHA-1", prefix + "OpenSSLMessageDigestJDK$SHA1");

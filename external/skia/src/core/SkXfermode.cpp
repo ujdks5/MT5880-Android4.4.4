@@ -15,10 +15,6 @@
 #include "SkString.h"
 #include "SkUtilsArm.h"
 
-#if !SK_ARM_NEON_IS_NONE
-#include "SkXfermode_opts_arm_neon.h"
-#endif
-
 #define SkAlphaMulAlpha(a, b)   SkMulDiv255Round(a, b)
 
 #if 0

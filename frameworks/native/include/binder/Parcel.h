@@ -216,6 +216,8 @@ private:
     status_t            finishWrite(size_t len);
     void                releaseObjects();
     void                acquireObjects();
+    status_t            writeArray(size_t count, const void* data, size_t bytes)
+                            __attribute__((visibility("hidden")));
     status_t            growData(size_t len);
     status_t            restartWrite(size_t desired);
     status_t            continueWrite(size_t desired);

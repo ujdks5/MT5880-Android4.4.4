@@ -332,11 +332,27 @@ static const size_t rem_4bit[16] = {
 	PACK(0xE100), PACK(0xFD20), PACK(0xD940), PACK(0xC560),
 	PACK(0x9180), PACK(0x8DA0), PACK(0xA9C0), PACK(0xB5E0) };
 
+/* One 4-bit GHASH reduction step shared by gcm_gmult_4bit and gcm_ghash_4bit. */
+static inline void gcm_reduce4(u128 *Z, const u128 Htable[16], size_t nibble)
+{
+	size_t rem = (size_t)Z->lo & 0xf;
+
+	Z->lo = (Z->hi<<60)|(Z->lo>>4);
+	Z->hi = (Z->hi>>4);
+	if (sizeof(size_t)==8)
+		Z->hi ^= rem_4bit[rem];
+	else
+		Z->hi ^= (u64)rem_4bit[rem]<<32;
+
+	Z->hi ^= Htable[nibble].hi;
+	Z->lo ^= Htable[nibble].lo;
+}
+
 static void gcm_gmult_4bit(u64 Xi[2], const u128 Htable[16])
 {
 	u128 Z;
 	int cnt = 15;
-	size_t rem, nlo, nhi;
+	size_t nlo, nhi;
 	const union { long one; char little; } is_endian = {1};
 
 	nlo  = ((const u8 *)Xi)[15];
@@ -347,16 +363,7 @@ static void gcm_gmult_4bit(u64 Xi[2], const u128 Htable[16])
 	Z.lo = Htable[nlo].lo;
 
 	while (1) {
-		rem  = (size_t)Z.lo&0xf;
-		Z.lo = (Z.hi<<60)|(Z.lo>>4);
-		Z.hi = (Z.hi>>4);
-		if (sizeof(size_t)==8)
-			Z.hi ^= rem_4bit[rem];
-		else
-			Z.hi ^= (u64)rem_4bit[rem]<<32;
-
-		Z.hi ^= Htable[nhi].hi;
-		Z.lo ^= Htable[nhi].lo;
+		gcm_reduce4(&Z, Htable, nhi);
 
 		if (--cnt<0)		break;
 
@@ -364,16 +371,7 @@ static void gcm_gmult_4bit(u64 Xi[2], const u128 Htable[16])
 		nhi  = nlo>>4;
 		nlo &= 0xf;
 
-		rem  = (size_t)Z.lo&0xf;
-		Z.lo = (Z.hi<<60)|(Z.lo>>4);
-		Z.hi = (Z.hi>>4);
-		if (sizeof(size_t)==8)
-			Z.hi ^= rem_4bit[rem];
-		else
-			Z.hi ^= (u64)rem_4bit[rem]<<32;
-
-		Z.hi ^= Htable[nlo].hi;
-		Z.lo ^= Htable[nlo].lo;
+		gcm_reduce4(&Z, Htable, nlo);
 	}
 
 	if (is_endian.little) {
@@ -423,16 +421,7 @@ static void gcm_ghash_4bit(u64 Xi[2],const u128 Htable[16],
 	Z.lo = Htable[nlo].lo;
 
 	while (1) {
-		rem  = (size_t)Z.lo&0xf;
-		Z.lo = (Z.hi<<60)|(Z.lo>>4);
-		Z.hi = (Z.hi>>4);
-		if (sizeof(size_t)==8)
-			Z.hi ^= rem_4bit[rem];
-		else
-			Z.hi ^= (u64)rem_4bit[rem]<<32;
-
-		Z.hi ^= Htable[nhi].hi;
-		Z.lo ^= Htable[nhi].lo;
+		gcm_reduce4(&Z, Htable, nhi);
 
 		if (--cnt<0)		break;
 
@@ -441,16 +430,7 @@ static void gcm_ghash_4bit(u64 Xi[2],const u128 Htable[16],
 		nhi  = nlo>>4;
 		nlo &= 0xf;
 
-		rem  = (size_t)Z.lo&0xf;
-		Z.lo = (Z.hi<<60)|(Z.lo>>4);
-		Z.hi = (Z.hi>>4);
-		if (sizeof(size_t)==8)
-			Z.hi ^= rem_4bit[rem];
-		else
-			Z.hi ^= (u64)rem_4bit[rem]<<32;
-
-		Z.hi ^= Htable[nlo].hi;
-		Z.lo ^= Htable[nlo].lo;
+		gcm_reduce4(&Z, Htable, nlo);
 	}
 #else
     /*
@@ -665,12 +645,6 @@ void gcm_ghash_4bit_x86(u64 Xi[2],const u128 Htable[16],const u8 *inp,size_t len
 #  endif
 # elif defined(__arm__) || defined(__arm)
 #  include "arm_arch.h"
-#  if __ARM_ARCH__>=7
-#   define GHASH_ASM_ARM
-#   define GCM_FUNCREF_4BIT
-void gcm_gmult_neon(u64 Xi[2],const u128 Htable[16]);
-void gcm_ghash_neon(u64 Xi[2],const u128 Htable[16],const u8 *inp,size_t len);
-#  endif
 # endif
 #endif
 
@@ -734,19 +708,7 @@ void CRYPTO_gcm128_init(GCM128_CONTEXT *ctx,void *key,block128_f block)
 		ctx->gmult = gcm_gmult_4bit_x86;
 		ctx->ghash = gcm_ghash_4bit_x86;
 	}
-#  else
-	ctx->gmult = gcm_gmult_4bit;
-	ctx->ghash = gcm_ghash_4bit;
 #  endif
-# elif	defined(GHASH_ASM_ARM)
-	if (OPENSSL_armcap_P & ARMV7_NEON) {
-		ctx->gmult = gcm_gmult_neon;
-		ctx->ghash = gcm_ghash_neon;
-	} else {
-		gcm_init_4bit(ctx->Htable,ctx->H.u);
-		ctx->gmult = gcm_gmult_4bit;
-		ctx->ghash = gcm_ghash_4bit;
-	}
 # else
 	gcm_init_4bit(ctx->Htable,ctx->H.u);
 # endif

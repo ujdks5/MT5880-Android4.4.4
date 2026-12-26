@@ -630,6 +630,8 @@ typedef enum ArmOpcode {
     kThumb2RsbRRR,       /* rsb [111010111101] rn[19..16] [0000] rd[11..8]
                                   [0000] rm[3..0] */
     kThumbUndefined,     /* undefined [11011110xxxxxxxx] */
+    kThumb2Movt,         /* movt(T1) rd, #<const> [11110] i [00101100] imm4 [0]
+                                    imm3 rd[11..8] imm8 */
     kArmLast,
 } ArmOpcode;
 

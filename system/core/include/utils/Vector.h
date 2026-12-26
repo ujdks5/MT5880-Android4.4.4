@@ -248,7 +248,7 @@ Vector<TYPE>& Vector<TYPE>::operator = (const Vector<TYPE>& rhs) {
 
 template<class TYPE> inline
 const Vector<TYPE>& Vector<TYPE>::operator = (const Vector<TYPE>& rhs) const {
-    VectorImpl::operator = (static_cast<const VectorImpl&>(rhs));
+    const_cast<Vector<TYPE>*>(this)->VectorImpl::operator = (static_cast<const VectorImpl&>(rhs));
     return *this;
 }
 

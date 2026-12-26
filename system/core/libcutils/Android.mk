@@ -31,7 +31,6 @@ commonSources := \
 	socket_local_client.c \
 	socket_local_server.c \
 	socket_loopback_client.c \
-	socket_loopback_server.c \
 	socket_network_client.c \
 	sockets.c \
 	config_utils.c \

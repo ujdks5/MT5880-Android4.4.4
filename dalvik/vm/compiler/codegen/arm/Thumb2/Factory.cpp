@@ -133,8 +133,7 @@ static int modifiedImmediate(u4 value)
 }
 
 /*
- * Load a immediate using a shortcut if possible; otherwise
- * grab from the per-translation literal pool.
+ * Load an immediate with one instruction or a MOVW/MOVT pair.
  *
  * No additional register clobbering operation performed. Use this version when
  * 1) rDest is freshly returned from dvmCompilerAllocTemp or
@@ -170,28 +169,9 @@ static ArmLIR *loadConstantNoClobber(CompilationUnit *cUnit, int rDest,
         res = newLIR2(cUnit, kThumb2MovImm16, rDest, value);
         return res;
     }
-    /* No shortcut - go ahead and use literal pool */
-    ArmLIR *dataTarget = scanLiteralPool(cUnit->literalList, value, 0);
-    if (dataTarget == NULL) {
-        dataTarget = addWordData(cUnit, &cUnit->literalList, value);
-    }
-    ArmLIR *loadPcRel = (ArmLIR *) dvmCompilerNew(sizeof(ArmLIR), true);
-    loadPcRel->opcode = kThumb2LdrPcRel12;
-    loadPcRel->generic.target = (LIR *) dataTarget;
-    loadPcRel->operands[0] = rDest;
-    setupResourceMasks(loadPcRel);
-    setMemRefType(loadPcRel, true, kLiteral);
-    loadPcRel->aliasInfo = dataTarget->operands[0];
-    res = loadPcRel;
-    dvmCompilerAppendLIR(cUnit, (LIR *) loadPcRel);
-
-    /*
-     * To save space in the constant pool, we use the ADD_RRI8 instruction to
-     * add up to 255 to an existing constant value.
-     */
-    if (dataTarget->operands[0] != value) {
-        opRegImm(cUnit, kOpAdd, rDest, value - dataTarget->operands[0]);
-    }
+    /* Build the remaining constants without a literal-pool load. */
+    res = newLIR2(cUnit, kThumb2MovImm16, rDest, value & 0xffff);
+    newLIR2(cUnit, kThumb2Movt, rDest, (unsigned)value >> 16);
     return res;
 }
 

@@ -217,41 +217,31 @@ status_t String16::setTo(const char16_t* other, size_t len)
 
 status_t String16::append(const String16& other)
 {
-    const size_t myLen = size();
-    const size_t otherLen = other.size();
-    if (myLen == 0) {
+    if (size() == 0) {
         setTo(other);
         return NO_ERROR;
-    } else if (otherLen == 0) {
-        return NO_ERROR;
     }
-    
-    SharedBuffer* buf = SharedBuffer::bufferFromData(mString)
-        ->editResize((myLen+otherLen+1)*sizeof(char16_t));
-    if (buf) {
-        char16_t* str = (char16_t*)buf->data();
-        memcpy(str+myLen, other, (otherLen+1)*sizeof(char16_t));
-        mString = str;
-        return NO_ERROR;
-    }
-    return NO_MEMORY;
+    return append(other.string(), other.size());
 }
 
 status_t String16::append(const char16_t* chrs, size_t otherLen)
 {
     const size_t myLen = size();
+    if (otherLen > static_cast<size_t>(-1) / sizeof(char16_t) - myLen - 1) return NO_MEMORY;
     if (myLen == 0) {
-        setTo(chrs, otherLen);
-        return NO_ERROR;
+        return setTo(chrs, otherLen);
     } else if (otherLen == 0) {
         return NO_ERROR;
     }
     
+    // Preserve the position of a substring across editResize.
+    const uintptr_t offset = uintptr_t(chrs) - uintptr_t(mString);
     SharedBuffer* buf = SharedBuffer::bufferFromData(mString)
         ->editResize((myLen+otherLen+1)*sizeof(char16_t));
     if (buf) {
         char16_t* str = (char16_t*)buf->data();
-        memcpy(str+myLen, chrs, otherLen*sizeof(char16_t));
+        if (offset <= myLen * sizeof(char16_t)) chrs = str + offset / sizeof(char16_t);
+        memmove(str+myLen, chrs, otherLen*sizeof(char16_t));
         str[myLen+otherLen] = 0;
         mString = str;
         return NO_ERROR;

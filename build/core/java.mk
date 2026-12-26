@@ -125,6 +125,8 @@ LOCAL_INTERMEDIATE_SOURCE_DIR := $(intermediates.COMMON)/src
 ## .rs files: RenderScript sources to .java files and .bc files
 ## .fs files: Filterscript sources to .java files and .bc files
 ###############################################################
+ifneq (false,$(ANDROID_ENABLE_RENDERSCRIPT))
+
 renderscript_sources := $(filter %.rs %.fs,$(LOCAL_SRC_FILES))
 # Because names of the java files from RenderScript are unknown until the
 # .rs file(s) are compiled, we have to depend on a timestamp file.
@@ -230,6 +232,8 @@ LOCAL_INTERMEDIATE_TARGETS += $(RenderScript_file_stamp)
 # Make sure the generated resource will be added to the apk.
 LOCAL_RESOURCE_DIR := $(LOCAL_INTERMEDIATE_SOURCE_DIR)/renderscript/res $(LOCAL_RESOURCE_DIR)
 endif
+
+endif  # ANDROID_ENABLE_RENDERSCRIPT
 
 # All of the rules after full_classes_compiled_jar are very unlikely
 # to fail except for bugs in their respective tools.  If you would

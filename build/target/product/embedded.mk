@@ -65,7 +65,7 @@ PRODUCT_PACKAGES += \
     service \
     servicemanager \
     surfaceflinger \
-    toolbox
+    $(if $(filter aosp_mt5880,$(TARGET_PRODUCT)),toybox,toolbox)
 
 # SELinux packages
 PRODUCT_PACKAGES += \

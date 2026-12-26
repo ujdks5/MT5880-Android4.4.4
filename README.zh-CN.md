@@ -25,8 +25,8 @@
 
 验证环境为 x86_64 Linux（Solus 4.9）、GCC/G++ 15.2、GNU Make 4.4.1、JDK 7（Zulu 7u292）、Python 2.7.18 和 Python 3。准备 Bash、Bison、Flex、zip/unzip、OpenSSL、readelf、e2fsck、debugfs、img2simg、ADB 和 GNU ARM 汇编器。Python 2.7 所在目录须提供带 zlib 和 zipfile 的 `python` 命令。
 
-- 安装 Android NDK r25c（25.2.9519653）和主机 `/usr/bin/clang`、`/usr/bin/clang++` 22.1.8。NDK 提供 sysroot、LLD、工具及运行库。GNU `arm-none-eabi-as` 可放在 PATH 中，或用 `MT5880_ARM_AS` 指定绝对路径。
-- 仅 `libclcore.bc` 和 `libclcore_debug.bc` 由树内 Clang 3.1 从源码生成，以兼容旧 RenderScript 的 `+long64` 和位码格式。其余 Clang 调用使用主机 22.1.8。Bionic、LLVM 等部分模块仍使用树内 GCC 4.7。
+- 安装 Android NDK r25c（25.2.9519653）和主机 `/usr/bin/clang`、`/usr/bin/clang++` 22.1.8。NDK 提供 sysroot、LLD 和工具。安装系统 ARM GCC/G++ 15.2、GNU ARM binutils（`arm-none-eabi-` 前缀）和 `/usr/bin/llvm-objcopy` 22。
+- 仅 `libclcore.bc` 和 `libclcore_debug.bc` 由树内 Clang 3.1 从源码生成，以兼容旧 RenderScript 的 `+long64` 和位码格式。其余 Clang 调用使用主机 22.1.8。Bionic、LLVM 等使用系统 `arm-none-eabi-gcc` 和 `arm-none-eabi-g++` 15 编译，链接用 Clang 和 LLD。
 - 在源码根目录执行以下命令，按本机安装位置修改路径。首次构建前可设置 `MT5880_TARGET_DIR`，将目标产物放到空间充足的独立目录。
 
 ```bash

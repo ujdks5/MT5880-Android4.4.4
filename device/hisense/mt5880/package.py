@@ -10,6 +10,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 import zipfile
 
 def require(condition, message):
@@ -40,6 +41,7 @@ def read_boot(path, product, trial):
     data = gzip.decompress(rd)
     pos = 0
     files = {}
+    modes = {}
     while True:
         require(data[pos:pos+6] == b'070701', 'Invalid newc archive')
         fields = [int(data[i:i+8],16) for i in range(pos+6,pos+110,8)]
@@ -48,6 +50,8 @@ def read_boot(path, product, trial):
         pos = (pos+fields[11]+3) & ~3
         if name == 'TRAILER!!!':
             break
+        require(name not in files, 'Duplicate ramdisk entry ' + name)
+        modes[name] = fields[1]
         files[name] = data[pos:pos+fields[6]]
         pos = (pos+fields[6]+3) & ~3
     props = files['default.prop'].splitlines()
@@ -62,10 +66,18 @@ def read_boot(path, product, trial):
     require(b'import /init.mt5880.rc' in files['init.rc'] and
             (b'import /init.system.rc' in files['init.rc']) == trial and
             ('init.system.rc' in files) == trial, 'Wrong init profile')
-    for name in ['sbin/busybox','sbin/adbd','sbin/mt5880_dhcp.sh','sbin/busyboot_net.sh',
+    for name in ['sbin/busybox','sbin/adbd','sbin/healthd','sbin/mt5880_dhcp.sh','sbin/busyboot_net.sh',
                  'sbin/mt5880_av.sh','system/bin/linker','system/bin/wpa_supplicant',
                  'init','init.mt5880.rc','mt7601Usta.ko','dtv_driver.ko','snd-mtk.ko']:
         require(files[name] == (product/'root'/name).read_bytes(), 'Mismatch ' + name)
+    # DT_NEEDED alone misses a static binary accidentally linked as PIE
+    # with a PT_INTERP pointing into /system.
+    for name in ('init', 'sbin/adbd', 'sbin/healthd', 'sbin/busybox'):
+        exe = product/'root'/name
+        headers = subprocess.check_output(['readelf', '-lW', exe], text=True)
+        require(modes[name] & 0o100 and 'INTERP' not in headers and not needed(exe),
+                'Expected a standalone executable: ' + name)
+    require(files['sbin/ueventd'] in (b'../init', b'/init'), 'Broken ueventd link')
     for name in ('sbin/sh','system/bin/sh'):
         require(files[name] == b'/sbin/busybox', 'Broken shell symlink')
     require(b'BusyBox v1.37.0' in files['sbin/busybox'] and
@@ -80,6 +92,9 @@ def read_boot(path, product, trial):
         profile = files['init.system.rc']
         require(profile == Path('device/hisense/mt5880/init.system.rc').read_bytes(),
                 'Stale system startup profile')
+        require(b'mount ext4 /dev/block/mmcblk0p6 /system ro noload' in profile and
+                b'mount tmpfs tmpfs /data ' in profile and b'mount tmpfs tmpfs /cache ' in profile,
+                'Unexpected trial mount configuration')
         for service in ('mt_panel', 'mt_avc', 'mt_input', 'mt_standby'):
             require(('service '+service+' ').encode() in profile, 'Missing service '+service)
         require(b'service mt5880_dtv /sbin/sh /system/bin/mt5880_dtv.sh' in profile and
@@ -172,11 +187,22 @@ def check_tv(system):
         dex = jar.read('classes.dex')
         require(dex.startswith(b'dex\n035\0') and b'LTvProbe;' in dex, 'Invalid TvProbe DEX')
     require('libhwui.so' in needed(system/'lib/libandroid_runtime.so'), 'HWUI disabled')
+    codecs = ET.parse(system/'etc/media_codecs.xml')
+    avc = codecs.findall("./Decoders/MediaCodec[@type='video/avc']")
+    name = 'OMX.MTK.Video.Decoder.H264'
+    require(avc and avc[0].get('name') == name and
+            any(c.get('name') == 'OMX.google.h264.decoder' for c in avc[1:]),
+            'Expected MT5880 AVC decoder followed by software fallback')
+    plugin = system/'lib/libstagefrighthw.so'
+    exports = subprocess.check_output(['readelf', '-W', '--dyn-syms', plugin], text=True)
+    require(re.search(r'FUNC\s+GLOBAL\s+DEFAULT\s+\d+\s+createOMXPlugin$', exports, re.M)
+            and name.encode() in plugin.read_bytes(), 'Missing MT5880 OMX plugin entry')
     clients = check_clients(system, stock)
     return gpu + clients + [probe, groups, 'bin/avcserve', 'bin/tv-input', 'bin/panel-broker',
             'bin/mt_standby', 'bin/mt5880_speaker', 'lib/hw/lights.mt5880.so',
             'lib/libhwui.so', 'lib/libandroid_runtime.so', 'lib/libstagefrighthw.so',
             'lib/libstagefright_omx.so', 'lib/libstagefright_foundation.so',
+            'lib/libstagefright.so', 'lib/libmedia_jni.so', 'lib/libstagefright_soft_h264dec.so',
             'etc/media_codecs.xml', 'fonts/DroidSansFallback.ttf']
 
 def main(product, dest):
@@ -211,7 +237,29 @@ def main(product, dest):
                 'Missing DTV IPC export ' + sym)
     required += private + ['bin/dtv_svc', 'bin/mt5880_dtv.sh', 'bin/logwrapper']
     required += check_tv(system)
-    required += ['bin/mksh', 'etc/mkshrc']
+    opt_tools = ['bin/toybox', 'opt/bin/curl', 'opt/bin/curl.bin',
+                 'opt/openssl3/bin/openssl', 'opt/openssl3/bin/openssl.bin']
+    required += opt_tools + ['opt/openssl3/lib/libssl.so.3', 'opt/openssl3/lib/libcrypto.so.3']
+    for name in opt_tools:
+        data = (system/name).read_bytes()
+        if name.endswith(('/curl', '/openssl')):
+            require(data.startswith(b'#!/system/bin/sh\n') and
+                    ('exec /system/'+name+'.bin "$@"').encode() in data, 'Wrong launcher ' + name)
+        else:
+            require(data.startswith(b'\x7fELF\x01\x01') and struct.unpack_from('<I', data, 24)[0],
+                    'Missing ELF entry point ' + name)
+    required += ['bin/mksh', 'etc/mkshrc',
+                 'bin/linker', 'lib/libc.so', 'lib/libz.so', 'lib/libcrypto.so',
+                 'lib/libssl.so', 'lib/libdvm.so']
+    required += [jar[len('/system/'):] for jar in jars]
+    profile = Path('device/hisense/mt5880/init.system.rc').read_text()
+    services = dict(re.findall(r'^service (\S+) (\S+)', (product/'root/init.rc').read_text()
+                               + '\n' + profile, re.M))
+    for service in re.findall(r'^\s*start (\S+)', profile, re.M):
+        require(service in services, 'Undefined trial service ' + service)
+        exe = services[service]
+        if exe.startswith('/system/'):
+            required.append(exe[len('/system/'):])
     require(os.readlink(system/'bin/sh') == 'mksh', 'Expected /system/bin/sh -> mksh')
     require(b'MIRBSD KSH R59 2020/10/31' in (system/'bin/mksh').read_bytes(),
             'Unexpected mksh version')
@@ -228,7 +276,11 @@ def main(product, dest):
         check = subprocess.run(['e2fsck','-fy',raw])
         require(check.returncode in (0,1),'Cannot repair new filesystem')
         run('e2fsck','-fn',raw)
-        for name in required + ['etc/audio_policy.conf','lib/egl/libGLES_android.so',
+        for name in opt_tools:
+            info = subprocess.check_output(['debugfs', '-R', 'stat /'+name, raw], text=True)
+            require(re.search(r'Type:\s+regular\s+Mode:\s+0755\b', info),
+                    'Incorrect executable permissions in image: ' + name)
+        for name in sorted(set(required)) + ['etc/audio_policy.conf','lib/egl/libGLES_android.so',
                                 'bin/wpa_supplicant','build.prop','fonts/Roboto-Regular.ttf']:
             copy = tmp/'extracted'
             run('debugfs','-R','dump /%s %s' % (name,copy),raw)
@@ -236,6 +288,18 @@ def main(product, dest):
             copy.unlink()
         link = subprocess.check_output(['debugfs', '-R', 'stat /bin/sh', raw], text=True)
         require('Fast link dest: "mksh"' in link, 'Incorrect /system/bin/sh in image')
+        applets = Path('external/toybox/mt5880-applets').read_text().split()
+        require(len(set(applets)) == len(applets), 'Duplicate Toybox links')
+        for folder in ('bin', 'opt/bin'):
+            listing = subprocess.check_output(['debugfs', '-R', 'ls -p /'+folder, raw], text=True)
+            require('/toolbox' not in listing, 'Old toolbox in image under '+folder)
+        for applet in applets + ['opt/bin/toybox']:
+            path, target = (('bin/'+applet, 'toybox') if '/' not in applet else
+                            (applet, '../../bin/toybox'))
+            link = subprocess.check_output(['debugfs', '-R', 'stat /'+path, raw], text=True,
+                                           stderr=subprocess.DEVNULL)
+            require('Fast link dest: "'+target+'"' in link, 'Broken Toybox link '+path)
+        print('Verified %d Toybox links and opt/bin compatibility link' % len(applets))
         directory = 'lib/mt5880/ics/lib'
         listing = subprocess.check_output(['debugfs', '-R', 'ls -p /'+directory, raw], text=True)
         names = {row.split('/')[5] for row in listing.splitlines() if row.startswith('/')}

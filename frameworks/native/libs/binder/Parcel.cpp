@@ -362,7 +362,6 @@ status_t Parcel::setData(const uint8_t* buffer, size_t len)
 
 status_t Parcel::appendFrom(const Parcel *parcel, size_t offset, size_t len)
 {
-    const sp<ProcessState> proc(ProcessState::self());
     status_t err;
     const uint8_t *data = parcel->mData;
     const size_t *objects = parcel->mObjects;
@@ -422,6 +421,7 @@ status_t Parcel::appendFrom(const Parcel *parcel, size_t offset, size_t len)
         }
         
         // append and acquire objects
+        const sp<ProcessState> proc(ProcessState::self());
         int idx = mObjectsSize;
         for (int i = firstIndex; i <= lastIndex; i++) {
             size_t off = objects[i] - offset + startPos;
@@ -618,25 +618,21 @@ status_t Parcel::writeInt32(int32_t val)
 {
     return writeAligned(val);
 }
-status_t Parcel::writeInt32Array(size_t len, const int32_t *val) {
-    if (!val) {
+
+status_t Parcel::writeArray(size_t count, const void* data, size_t bytes) {
+    if (!data) {
         return writeAligned(-1);
     }
-    status_t ret = writeAligned(len);
-    if (ret == NO_ERROR) {
-        ret = write(val, len * sizeof(*val));
-    }
-    return ret;
+    const status_t err = writeAligned(count);
+    return err == NO_ERROR ? write(data, bytes) : err;
 }
+
+status_t Parcel::writeInt32Array(size_t len, const int32_t *val) {
+    return writeArray(len, val, len * sizeof(*val));
+}
+
 status_t Parcel::writeByteArray(size_t len, const uint8_t *val) {
-    if (!val) {
-        return writeAligned(-1);
-    }
-    status_t ret = writeAligned(len);
-    if (ret == NO_ERROR) {
-        ret = write(val, len * sizeof(*val));
-    }
-    return ret;
+    return writeArray(len, val, len);
 }
 
 status_t Parcel::writeInt64(int64_t val)
@@ -1384,6 +1380,8 @@ void Parcel::print(TextOutput& to, uint32_t flags) const
 
 void Parcel::releaseObjects()
 {
+    // A parcel with only inline data needs no Binder process state.
+    if (mObjectsSize == 0) return;
     const sp<ProcessState> proc(ProcessState::self());
     size_t i = mObjectsSize;
     uint8_t* const data = mData;
@@ -1398,6 +1396,7 @@ void Parcel::releaseObjects()
 
 void Parcel::acquireObjects()
 {
+    if (mObjectsSize == 0) return;
     const sp<ProcessState> proc(ProcessState::self());
     size_t i = mObjectsSize;
     uint8_t* const data = mData;

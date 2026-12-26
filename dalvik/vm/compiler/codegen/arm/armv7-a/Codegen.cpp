@@ -17,6 +17,19 @@
 #define _ARMV7_A
 #define TGT_LIR ArmLIR
 
+#if defined(__ARM_NEON__)
+#error "MT5880 JIT codegen must be built for VFPv3-D16 without NEON"
+#endif
+
+/*
+ * This TU aggregates the ARMv7-A (Thumb-2, D16-only) JIT codegen pipeline.
+ * MT5880 optimizations applied through the included units:
+ *   - Thumb2/Factory.cpp: loadConstantNoClobber() emits MOVW/MOVT for 32-bit
+ *     constants instead of a literal-pool PC-relative D-cache load
+ *     (kThumb2Movt in ArmLIR.h / Assemble.cpp).
+ *   - ArchVariant.cpp: JIT code cache capped to 768KB for 1GB RAM.
+ */
+
 #include "Dalvik.h"
 #include "interp/InterpDefs.h"
 #include "libdex/DexOpcodes.h"
@@ -49,8 +62,14 @@
 /* MIR2LIR dispatcher and architectural independent codegen routines */
 #include "../CodegenDriver.cpp"
 
-/* Driver for method-based JIT */
-#include "../armv7-a-neon/MethodCodegenDriver.cpp"
-
 /* Architecture manifest */
 #include "ArchVariant.cpp"
+
+/*
+ * Method-based JIT is disabled for ARM. The removed armv7-a-neon
+ * MethodCodegenDriver.cpp provided this empty implementation as well.
+ */
+void dvmCompilerMethodMIR2LIR(CompilationUnit *cUnit)
+{
+    // Method-based JIT not supported for ARM.
+}

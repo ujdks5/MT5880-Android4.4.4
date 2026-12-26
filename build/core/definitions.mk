@@ -980,6 +980,7 @@ $(hide) $(PRIVATE_CC) \
 	 ) \
 	 $(1) \
 	-MD -MF $(patsubst %.o,%.d,$@) -o $@ $<
+	$(if $(filter mt5880,$(TARGET_DEVICE)),$(if $(PRIVATE_HOST),,$(if $(MT5880_PYTHON3),$(MT5880_PYTHON3),python3) device/hisense/mt5880/toolchain/check-d16.py $@))
 endef
 
 define transform-c-to-o-no-deps

@@ -47,10 +47,7 @@ enum ActionType {
   GenClangCommentHTMLTagsProperties,
   GenClangCommentHTMLNamedCharacterReferences,
   GenClangCommentCommandInfo,
-  GenClangCommentCommandList,
-  GenArmNeon,
-  GenArmNeonSema,
-  GenArmNeonTest
+  GenClangCommentCommandList
 };
 
 namespace {
@@ -125,12 +122,6 @@ namespace {
                                "gen-clang-comment-command-list",
                                "Generate list of commands that are used in "
                                "documentation comments"),
-                    clEnumValN(GenArmNeon, "gen-arm-neon",
-                               "Generate arm_neon.h for clang"),
-                    clEnumValN(GenArmNeonSema, "gen-arm-neon-sema",
-                               "Generate ARM NEON sema support for clang"),
-                    clEnumValN(GenArmNeonTest, "gen-arm-neon-test",
-                               "Generate ARM NEON tests for clang"),
                     clEnumValEnd));
 
   cl::opt<std::string>
@@ -215,15 +206,6 @@ bool ClangTableGenMain(raw_ostream &OS, RecordKeeper &Records) {
     break;
   case GenClangCommentCommandList:
     EmitClangCommentCommandList(Records, OS);
-    break;
-  case GenArmNeon:
-    EmitNeon(Records, OS);
-    break;
-  case GenArmNeonSema:
-    EmitNeonSema(Records, OS);
-    break;
-  case GenArmNeonTest:
-    EmitNeonTest(Records, OS);
     break;
   }
 

@@ -139,7 +139,7 @@
         }],
       ],
     },
-    # NEON code must be compiled with -mfpu=neon which also affects scalar
+    # NEON code must be compiled with -mfpu=vfpv3-d16 which also affects scalar
     # code. To support dynamic NEON code paths, we need to build all
     # NEON-specific sources in a separate static library. The situation
     # is very similar to the SSSE3 one.
@@ -162,7 +162,7 @@
         '-mfpu=vfpv3-d16',
       ],
       'cflags': [
-        '-mfpu=neon',
+        '-mfpu=vfpv3-d16',
         '-fomit-frame-pointer',
       ],
       'ldflags': [

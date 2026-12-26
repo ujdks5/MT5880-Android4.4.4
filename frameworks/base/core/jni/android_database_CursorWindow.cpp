@@ -199,6 +199,19 @@ static jbyteArray nativeGetBlob(JNIEnv* env, jclass clazz, jint windowPtr,
     return NULL;
 }
 
+// Share the exact representation used by getString and copyStringToBuffer.
+static size_t formatNumber(CursorWindow* window, CursorWindow::FieldSlot* slot,
+        int32_t type, char (&buf)[32]) {
+    const int n = type == CursorWindow::FIELD_TYPE_INTEGER
+            ? snprintf(buf, sizeof(buf), "%lld", window->getFieldSlotValueLong(slot))
+            : snprintf(buf, sizeof(buf), "%g", window->getFieldSlotValueDouble(slot));
+    if (n < 0) {
+        buf[0] = '\0';
+        return 0;
+    }
+    return size_t(n) < sizeof(buf) ? size_t(n) : sizeof(buf) - 1;
+}
+
 static jstring nativeGetString(JNIEnv* env, jclass clazz, jint windowPtr,
         jint row, jint column) {
     CursorWindow* window = reinterpret_cast<CursorWindow*>(windowPtr);
@@ -222,15 +235,9 @@ static jstring nativeGetString(JNIEnv* env, jclass clazz, jint windowPtr,
         // Modified UTF-8 with encoded surrogate pairs.
         String16 utf16(value, sizeIncludingNull - 1);
         return env->NewString(reinterpret_cast<const jchar*>(utf16.string()), utf16.size());
-    } else if (type == CursorWindow::FIELD_TYPE_INTEGER) {
-        int64_t value = window->getFieldSlotValueLong(fieldSlot);
+    } else if (type == CursorWindow::FIELD_TYPE_INTEGER || type == CursorWindow::FIELD_TYPE_FLOAT) {
         char buf[32];
-        snprintf(buf, sizeof(buf), "%lld", value);
-        return env->NewStringUTF(buf);
-    } else if (type == CursorWindow::FIELD_TYPE_FLOAT) {
-        double value = window->getFieldSlotValueDouble(fieldSlot);
-        char buf[32];
-        snprintf(buf, sizeof(buf), "%g", value);
+        formatNumber(window, fieldSlot, type, buf);
         return env->NewStringUTF(buf);
     } else if (type == CursorWindow::FIELD_TYPE_NULL) {
         return NULL;
@@ -311,16 +318,10 @@ static void nativeCopyStringToBuffer(JNIEnv* env, jclass clazz, jint windowPtr,
         } else {
             clearCharArrayBuffer(env, bufferObj);
         }
-    } else if (type == CursorWindow::FIELD_TYPE_INTEGER) {
-        int64_t value = window->getFieldSlotValueLong(fieldSlot);
+    } else if (type == CursorWindow::FIELD_TYPE_INTEGER || type == CursorWindow::FIELD_TYPE_FLOAT) {
         char buf[32];
-        snprintf(buf, sizeof(buf), "%lld", value);
-        fillCharArrayBufferUTF(env, bufferObj, buf, strlen(buf));
-    } else if (type == CursorWindow::FIELD_TYPE_FLOAT) {
-        double value = window->getFieldSlotValueDouble(fieldSlot);
-        char buf[32];
-        snprintf(buf, sizeof(buf), "%g", value);
-        fillCharArrayBufferUTF(env, bufferObj, buf, strlen(buf));
+        const size_t length = formatNumber(window, fieldSlot, type, buf);
+        fillCharArrayBufferUTF(env, bufferObj, buf, length);
     } else if (type == CursorWindow::FIELD_TYPE_NULL) {
         clearCharArrayBuffer(env, bufferObj);
     } else if (type == CursorWindow::FIELD_TYPE_BLOB) {

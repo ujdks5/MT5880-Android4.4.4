@@ -34,8 +34,12 @@ ifeq ($(strip $(TARGET_ARCH_VARIANT)),)
 TARGET_ARCH_VARIANT := armv5te
 endif
 
-ifeq ($(strip $(TARGET_GCC_VERSION_EXP)),)
-TARGET_GCC_VERSION := 4.7
+ifeq ($(TARGET_DEVICE),mt5880)
+TARGET_GCC_VERSION := 15
+TARGET_TOOLS_PREFIX := $(patsubst %gcc,%,$(shell command -v arm-none-eabi-gcc))
+ifeq ($(TARGET_TOOLS_PREFIX),)
+$(error MT5880 needs arm-none-eabi-gcc 15)
+endif
 else
 TARGET_GCC_VERSION := $(TARGET_GCC_VERSION_EXP)
 endif
@@ -60,7 +64,7 @@ TARGET_OBJCOPY := $(TARGET_TOOLS_PREFIX)objcopy$(HOST_EXECUTABLE_SUFFIX)
 TARGET_LD := $(TARGET_TOOLS_PREFIX)ld$(HOST_EXECUTABLE_SUFFIX)
 TARGET_STRIP := $(TARGET_TOOLS_PREFIX)strip$(HOST_EXECUTABLE_SUFFIX)
 ifneq (,$(filter true 1,$(strip $(USE_NDK_CLANG))))
-NDK_R25C ?= $(HOME)/Android/Sdk/ndk/25.2.9519653
+NDK_R25C ?= $(if $(wildcard $(HOME)/Android/Sdk/ndk/25.2.9519653/source.properties),$(HOME)/Android/Sdk/ndk/25.2.9519653,$(HOME)/下载/xbmc-build/ndk/android-ndk-r25c)
 mt5880_llvm_bin := $(NDK_R25C)/toolchains/llvm/prebuilt/linux-x86_64/bin
 TARGET_AR := $(mt5880_llvm_bin)/llvm-ar
 TARGET_OBJCOPY := $(mt5880_llvm_bin)/llvm-objcopy
@@ -76,7 +80,7 @@ endif
 
 TARGET_NO_UNDEFINED_LDFLAGS := -Wl,--no-undefined
 
-TARGET_arm_CFLAGS :=    -O2 \
+TARGET_arm_CFLAGS :=    -Os \
                         -fomit-frame-pointer \
                         -fstrict-aliasing    \
                         -funswitch-loops
@@ -116,15 +120,6 @@ TARGET_GLOBAL_CFLAGS += \
 			$(arch_variant_cflags) \
 			-include $(android_config_h) \
 			-I $(dir $(android_config_h))
-
-# This warning causes dalvik not to build with gcc 4.6+ and -Werror.
-# We cannot turn it off blindly since the option is not available
-# in gcc-4.4.x.  We also want to disable sincos optimization globally
-# by turning off the builtin sin function.
-ifneq ($(filter 4.6 4.6.% 4.7 4.7.%, $(TARGET_GCC_VERSION)),)
-TARGET_GLOBAL_CFLAGS += -Wno-unused-but-set-variable -fno-builtin-sin \
-			-fno-strict-volatile-bitfields
-endif
 
 # This is to avoid the dreaded warning compiler message:
 #   note: the mangling of 'va_list' has changed in GCC 4.4
@@ -174,8 +169,19 @@ target_libgcov := $(shell $(TARGET_CC) $(TARGET_GLOBAL_CFLAGS) \
         -print-file-name=libgcov.a)
 endif
 
-# Override only the ARM GCC assembler. COMPILER_PATH would affect host tools.
-ifneq ($(strip $(MT5880_ARM_AS_DIR)),)
+ifeq ($(TARGET_DEVICE),mt5880)
+MT5880_PYTHON3 ?= python3
+mt5880_toolchain := device/hisense/mt5880/toolchain
+mt5880_check_d16 := $(mt5880_toolchain)/check-d16.py
+TARGET_CC := $(mt5880_toolchain)/gcc15-cc
+TARGET_CXX := $(mt5880_toolchain)/gcc15-cxx
+mt5880_gcc_archive := $(TARGET_LIBGCC)
+TARGET_LIBGCC := $(TARGET_OUT_INTERMEDIATES)/MT5880_D16/libgcc.a
+$(TARGET_LIBGCC): $(mt5880_gcc_archive) $(mt5880_toolchain)/libgcc-d16.sh \
+        $(wildcard $(mt5880_toolchain)/gcc15/*)
+	@echo "MT5880 VFPv3-D16 runtime: $@"
+	$(hide) $(mt5880_toolchain)/libgcc-d16.sh "$<" "$@" "$(TARGET_AR)"
+else ifneq ($(strip $(MT5880_ARM_AS_DIR)),)
 TARGET_CC += -B$(MT5880_ARM_AS_DIR)/
 TARGET_CXX += -B$(MT5880_ARM_AS_DIR)/
 endif
@@ -293,8 +299,11 @@ $(hide) $(PRIVATE_CXX) -nostdlib -Bdynamic -fPIE -pie \
 	$(if $(filter true,$(PRIVATE_NO_CRT)),,$(PRIVATE_TARGET_CRTEND_O))
 endef
 
+# Clang's Android driver defaults to PIE even with -Bstatic. Request a
+# standalone ELF for init/adbd, but keep the linker's special -shared rule.
 define transform-o-to-static-executable-inner
 $(hide) $(PRIVATE_CXX) -nostdlib -Bstatic \
+	$(if $(filter mt5880,$(TARGET_DEVICE)),$(if $(filter -shared,$(PRIVATE_LDFLAGS)),,-static)) \
 	-Wl,--gc-sections \
 	-o $@ \
 	$(PRIVATE_TARGET_GLOBAL_LD_DIRS) \

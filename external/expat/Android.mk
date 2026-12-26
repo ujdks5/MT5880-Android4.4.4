@@ -6,7 +6,9 @@ LOCAL_PATH:= $(call my-dir)
 common_SRC_FILES := \
 	lib/xmlparse.c \
 	lib/xmlrole.c \
-	lib/xmltok.c
+	lib/xmltok.c \
+	lib/xcs.c \
+	lib/random_dev_urandom.c
 
 common_CFLAGS := \
     -Wall \

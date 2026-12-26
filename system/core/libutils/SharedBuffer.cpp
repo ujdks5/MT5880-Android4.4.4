@@ -26,6 +26,7 @@ namespace android {
 
 SharedBuffer* SharedBuffer::alloc(size_t size)
 {
+    if (size > static_cast<size_t>(-1) - sizeof(SharedBuffer)) return NULL;
     SharedBuffer* sb = static_cast<SharedBuffer *>(malloc(sizeof(SharedBuffer) + size));
     if (sb) {
         sb->mRefs = 1;
@@ -57,6 +58,7 @@ SharedBuffer* SharedBuffer::edit() const
 
 SharedBuffer* SharedBuffer::editResize(size_t newSize) const
 {
+    if (newSize > static_cast<size_t>(-1) - sizeof(SharedBuffer)) return NULL;
     if (onlyOwner()) {
         SharedBuffer* buf = const_cast<SharedBuffer*>(this);
         if (buf->mSize == newSize) return buf;

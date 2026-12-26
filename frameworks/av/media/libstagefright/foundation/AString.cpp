@@ -98,7 +98,6 @@ void AString::setTo(const char *s, size_t size) {
 void AString::setTo(const AString &from, size_t offset, size_t n) {
     CHECK(&from != this);
 
-    clear();
     setTo(from.mData + offset, n);
 }
 
@@ -187,67 +186,69 @@ void AString::append(const AString &from, size_t offset, size_t n) {
     append(from.c_str() + offset, n);
 }
 
-void AString::append(int x) {
-    char s[16];
-    sprintf(s, "%d", x);
+// Use the formatter's length directly. Large fixed-point doubles may
+// exceed the stack buffer, even though integers and pointers fit.
+static void appendFormatted(AString &out, const char *format, ...)
+        __attribute__((format(printf, 2, 3)));
 
-    append(s);
+static void appendFormatted(AString &out, const char *format, ...) {
+    char buffer[32];
+    va_list args;
+    va_start(args, format);
+    int length = vsnprintf(buffer, sizeof(buffer), format, args);
+    va_end(args);
+    if (length < 0) {
+        return;
+    }
+    if (static_cast<size_t>(length) < sizeof(buffer)) {
+        out.append(buffer, length);
+        return;
+    }
+
+    char *large;
+    va_start(args, format);
+    length = vasprintf(&large, format, args);
+    va_end(args);
+    if (length >= 0) {
+        out.append(large, length);
+        free(large);
+    }
+}
+
+void AString::append(int x) {
+    appendFormatted(*this, "%d", x);
 }
 
 void AString::append(unsigned x) {
-    char s[16];
-    sprintf(s, "%u", x);
-
-    append(s);
+    appendFormatted(*this, "%u", x);
 }
 
 void AString::append(long x) {
-    char s[16];
-    sprintf(s, "%ld", x);
-
-    append(s);
+    appendFormatted(*this, "%ld", x);
 }
 
 void AString::append(unsigned long x) {
-    char s[16];
-    sprintf(s, "%lu", x);
-
-    append(s);
+    appendFormatted(*this, "%lu", x);
 }
 
 void AString::append(long long x) {
-    char s[32];
-    sprintf(s, "%lld", x);
-
-    append(s);
+    appendFormatted(*this, "%lld", x);
 }
 
 void AString::append(unsigned long long x) {
-    char s[32];
-    sprintf(s, "%llu", x);
-
-    append(s);
+    appendFormatted(*this, "%llu", x);
 }
 
 void AString::append(float x) {
-    char s[16];
-    sprintf(s, "%f", x);
-
-    append(s);
+    appendFormatted(*this, "%f", x);
 }
 
 void AString::append(double x) {
-    char s[16];
-    sprintf(s, "%f", x);
-
-    append(s);
+    appendFormatted(*this, "%f", x);
 }
 
 void AString::append(void *x) {
-    char s[16];
-    sprintf(s, "%p", x);
-
-    append(s);
+    appendFormatted(*this, "%p", x);
 }
 
 ssize_t AString::find(const char *substring, size_t start) const {

@@ -184,7 +184,6 @@ libc_common_src_files := \
 # Fortify implementations of libc functions.
 libc_common_src_files += \
     bionic/__fgets_chk.cpp \
-    bionic/__memcpy_chk.cpp \
     bionic/__memmove_chk.cpp \
     bionic/__memset_chk.cpp \
     bionic/__strcat_chk.cpp \
@@ -363,9 +362,12 @@ libc_upstream_netbsd_src_files := \
 # Architecture specific source files go here
 # =========================================================
 ifeq ($(TARGET_ARCH),arm)
+ifeq ($(TARGET_DEVICE),mt5880)
+libc_common_src_files += arch-arm/bionic/memmove.mt5880.S
+else
+libc_common_src_files += bionic/memmove.c.arm string/bcopy.c
+endif
 libc_common_src_files += \
-	bionic/memmove.c.arm \
-	string/bcopy.c \
 	string/strncmp.c \
 	string/strncat.c \
 	string/strncpy.c \
@@ -515,6 +517,10 @@ endif
 ifeq ($(TARGET_ARCH),arm)
   libc_common_cflags += -DSOFTFLOAT
   libc_common_cflags += -fstrict-aliasing
+  ifeq ($(TARGET_DEVICE),mt5880)
+    # Keep the scalar libc loops independent of compiler-generated libc calls.
+    libc_common_cflags += -fno-builtin-bcopy -fno-tree-loop-distribute-patterns
+  endif
   libc_crt_target_cflags := -mthumb-interwork
 endif # !arm
 
@@ -589,6 +595,9 @@ endif
 libc_crt_target_so_cflags += $(libc_crt_target_cflags)
 libc_crt_target_crtbegin_file := $(LOCAL_PATH)/arch-$(TARGET_ARCH)/bionic/crtbegin.c
 libc_crt_target_crtbegin_so_file := $(LOCAL_PATH)/arch-$(TARGET_ARCH)/bionic/crtbegin_so.c
+ifeq ($(TARGET_DEVICE),mt5880)
+$(addprefix $(TARGET_OUT_INTERMEDIATE_LIBRARIES)/,crtbrand.s crtbegin_so.o crtbegin_static1.o crtbegin_dynamic1.o crtend_android.o crtend_so.o): $(TARGET_CC)
+endif
 
 # See the comment in crtbrand.c for the reason why we need to generate
 # crtbrand.s before generating crtbrand.o.
@@ -913,6 +922,12 @@ LOCAL_REQUIRED_MODULES := tzdata
 # should, instead relying on the external symbols from the dependent libraries.  That would
 # create an "cloaked" dependency on libgcc.a in libc though the libraries, which is not what
 # you wanted!
+
+ifeq ($(TARGET_DEVICE),mt5880)
+# libUMP and ICS libui import __popcount_tab. GCC 15 no longer pulls it in
+# through __popcountsi2. Retain the existing KitKat division exports as well.
+LOCAL_LDFLAGS += -Wl,-u,__popcount_tab,-u,__divdi3,-u,__udivdi3,-u,__gnu_ldivmod_helper
+endif
 
 LOCAL_SHARED_LIBRARIES := libdl
 LOCAL_WHOLE_STATIC_LIBRARIES := libc_common

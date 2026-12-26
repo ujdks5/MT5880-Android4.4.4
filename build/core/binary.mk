@@ -112,11 +112,11 @@ ifeq ($(strip $(WITHOUT_CLANG)),true)
 endif
 
 # Optionally build target modules with system Clang and the NDK r25c sysroot (host tools
-# keep the system compiler). Runtime/compiler infrastructure stays on GCC 4.7.
+# keep the system compiler). Runtime/compiler infrastructure uses the target GCC.
 ifneq (,$(filter true 1,$(strip $(USE_NDK_CLANG))))
   ifeq ($(strip $(LOCAL_IS_HOST_MODULE)),)
     ifeq ($(strip $(LOCAL_SDK_VERSION)),)
-      NDK_CLANG_SKIP := bionic art external/llvm external/clang external/protobuf frameworks/compile/libbcc system/core/libcorkscrew external/sfntly
+      NDK_CLANG_SKIP := bionic art external/llvm external/clang external/protobuf system/core/libcorkscrew external/sfntly
       ifeq ($(filter $(addsuffix /%,$(NDK_CLANG_SKIP)) $(NDK_CLANG_SKIP),$(LOCAL_PATH)),)
         LOCAL_CLANG := true
       endif
@@ -130,6 +130,9 @@ ifeq (,$(LOCAL_SDK_VERSION)$(LOCAL_IS_HOST_MODULE)$(WITHOUT_LIBCOMPILER_RT))
 endif
 
 my_compiler_dependencies :=
+ifeq ($(TARGET_DEVICE)$(strip $(LOCAL_IS_HOST_MODULE)),mt5880)
+  my_compiler_dependencies := $(TARGET_CC) $(TARGET_CXX)
+endif
 ifeq ($(strip $(LOCAL_CLANG)),true)
   LOCAL_CFLAGS += $(CLANG_CONFIG_EXTRA_CFLAGS)
   LOCAL_ASFLAGS += $(CLANG_CONFIG_EXTRA_ASFLAGS)
@@ -296,6 +299,8 @@ endif
 ## Compile RenderScript with reflected C++
 ####################################################
 
+ifneq (false,$(ANDROID_ENABLE_RENDERSCRIPT))
+
 renderscript_sources := $(filter %.rs %.fs,$(LOCAL_SRC_FILES))
 
 ifneq (,$(renderscript_sources))
@@ -347,6 +352,8 @@ LOCAL_C_INCLUDES += $(renderscript_intermediate)
 LOCAL_GENERATED_SOURCES += $(rs_generated_cpps)
 
 endif
+
+endif  # ANDROID_ENABLE_RENDERSCRIPT
 
 
 ###########################################################

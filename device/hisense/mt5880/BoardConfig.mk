@@ -6,6 +6,10 @@ TARGET_BOOTLOADER_NAME := mt5880
 TARGET_ARCH := arm
 TARGET_ARCH_VARIANT := armv7-a
 TARGET_CPU_VARIANT := generic
+# No upper VFP register bank, even on an ARMv7-A CPU.
+override ARCH_ARM_HAVE_VFP_D32 :=
+# RenderScript runtime (libbcc/libRS/libclcore.bc) is unused on this TV.
+ANDROID_ENABLE_RENDERSCRIPT := false
 TARGET_CPU_ABI := armeabi-v7a
 TARGET_CPU_ABI2 := armeabi
 USE_OPENGL_RENDERER := true

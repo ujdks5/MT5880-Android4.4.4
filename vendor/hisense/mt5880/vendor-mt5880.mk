@@ -1,3 +1,7 @@
+# Keep the original KitKat libjavacrypto.so for platform crypto services.
+PRODUCT_COPY_FILES += \
+    vendor/hisense/mt5880/tls/libmt5880tls_jni.so:system/lib/libmt5880tls_jni.so
+
 PRODUCT_PACKAGES += hwcomposer.mt5880 gralloc.mt5880 libGLES_android \
     audio.primary.mt5880 audio_policy.default libtinyalsa wpa_supplicant \
     lights.mt5880 mt_standby \

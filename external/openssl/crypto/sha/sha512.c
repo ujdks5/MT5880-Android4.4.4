@@ -91,10 +91,13 @@ fips_md_init(SHA512)
         return 1;
 	}
 
-#ifndef SHA512_ASM
-static
+/* Keep the original ARM library's exported entry point with the C backend. */
+#if defined(SHA512_ASM) || defined(MT5880_EXPORT_SHA512_BLOCK)
+# define SHA512_BLOCK_SCOPE
+#else
+# define SHA512_BLOCK_SCOPE static
 #endif
-void sha512_block_data_order (SHA512_CTX *ctx, const void *in, size_t num);
+SHA512_BLOCK_SCOPE void sha512_block_data_order (SHA512_CTX *ctx, const void *in, size_t num);
 
 int SHA512_Final (unsigned char *md, SHA512_CTX *c)
 	{
@@ -397,7 +400,7 @@ static const SHA_LONG64 K512[80] = {
  * This code should give better results on 32-bit CPU with less than
  * ~24 registers, both size and performance wise...
  */
-static void sha512_block_data_order (SHA512_CTX *ctx, const void *in, size_t num)
+SHA512_BLOCK_SCOPE void sha512_block_data_order (SHA512_CTX *ctx, const void *in, size_t num)
 	{
 	const SHA_LONG64 *W=in;
 	SHA_LONG64	A,E,T;
@@ -452,7 +455,7 @@ static void sha512_block_data_order (SHA512_CTX *ctx, const void *in, size_t num
 
 #elif defined(OPENSSL_SMALL_FOOTPRINT)
 
-static void sha512_block_data_order (SHA512_CTX *ctx, const void *in, size_t num)
+SHA512_BLOCK_SCOPE void sha512_block_data_order (SHA512_CTX *ctx, const void *in, size_t num)
 	{
 	const SHA_LONG64 *W=in;
 	SHA_LONG64	a,b,c,d,e,f,g,h,s0,s1,T1,T2;
@@ -509,7 +512,7 @@ static void sha512_block_data_order (SHA512_CTX *ctx, const void *in, size_t num
 	T1 = X[(j)&0x0f] += s0 + s1 + X[(j+9)&0x0f];	\
 	ROUND_00_15(i+j,a,b,c,d,e,f,g,h);		} while (0)
 
-static void sha512_block_data_order (SHA512_CTX *ctx, const void *in, size_t num)
+SHA512_BLOCK_SCOPE void sha512_block_data_order (SHA512_CTX *ctx, const void *in, size_t num)
 	{
 	const SHA_LONG64 *W=in;
 	SHA_LONG64	a,b,c,d,e,f,g,h,s0,s1,T1;

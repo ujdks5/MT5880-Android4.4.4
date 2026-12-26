@@ -26,9 +26,6 @@
 #include <sys/types.h>
 #include <sys/mman.h>
 
-#ifdef __ARM_NEON__
-#include <arm_neon.h>
-#endif
 
 
 typedef long long nsecs_t;
@@ -84,51 +81,10 @@ static void test_mad() {
 }
 
 
-#ifdef __ARM_NEON__
-
-static void test_fma() {
-    for(int i=0; i<1020 * 4; i++) {
-        data_f[i] = i;
-    }
-    float32x4_t c0_02 = vdupq_n_f32(0.02f);
-    float32x4_t c0_04 = vdupq_n_f32(0.04f);
-    float32x4_t c0_05 = vdupq_n_f32(0.05f);
-    float32x4_t c0_10 = vdupq_n_f32(0.1f);
-    float32x4_t c0_20 = vdupq_n_f32(0.2f);
-    float32x4_t c1_00 = vdupq_n_f32(1.0f);
-
-    startTime();
-
-    float total = 0;
-    // Do ~1 billion ops
-    for (int ct=0; ct < (1000 * (1000 / 80)); ct++) {
-        for (int i=0; i < 1000; i++) {
-            float32x4_t t;
-            t = vmulq_f32(vld1q_f32((float32_t *)&data_f[i]), c0_02);
-            t = vmlaq_f32(t, vld1q_f32((float32_t *)&data_f[i+4]), c0_04);
-            t = vmlaq_f32(t, vld1q_f32((float32_t *)&data_f[i+8]), c0_05);
-            t = vmlaq_f32(t, vld1q_f32((float32_t *)&data_f[i+12]), c0_10);
-            t = vmlaq_f32(t, vld1q_f32((float32_t *)&data_f[i+16]), c0_20);
-            t = vmlaq_f32(t, vld1q_f32((float32_t *)&data_f[i+20]), c0_20);
-            t = vmlaq_f32(t, vld1q_f32((float32_t *)&data_f[i+24]), c0_10);
-            t = vmlaq_f32(t, vld1q_f32((float32_t *)&data_f[i+28]), c0_05);
-            t = vmlaq_f32(t, vld1q_f32((float32_t *)&data_f[i+32]), c0_04);
-            t = vmlaq_f32(t, vld1q_f32((float32_t *)&data_f[i+36]), c0_02);
-            t = vaddq_f32(t, c1_00);
-            vst1q_f32((float32_t *)&data_f[i], t);
-        }
-    }
-
-    endTime("neon fma", 1e9);
-}
-#endif
 
 int fp_test(int argc, char** argv) {
     test_mad();
 
-#ifdef __ARM_NEON__
-    test_fma();
-#endif
 
     return 0;
 }

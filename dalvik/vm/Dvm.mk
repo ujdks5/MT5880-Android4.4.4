@@ -240,11 +240,13 @@ ifeq ($(dvm_arch),arm)
   LOCAL_CFLAGS += -Werror
   MTERP_ARCH_KNOWN := true
   # Select architecture-specific sources (armv5te, armv7-a, etc.)
+  # MT5880: assembly-only mterp (InterpAsm-armv7-a.S); the generated
+  # InterpC-armv7-a.cpp only duplicated debug.cpp helpers.
   LOCAL_SRC_FILES += \
 		arch/arm/CallOldABI.S \
 		arch/arm/CallEABI.S \
 		arch/arm/HintsEABI.cpp \
-		mterp/out/InterpC-$(dvm_arch_variant).cpp.arm \
+		mterp/armv7-a/debug.cpp.arm \
 		mterp/out/InterpAsm-$(dvm_arch_variant).S
 
   ifeq ($(WITH_JIT),true)

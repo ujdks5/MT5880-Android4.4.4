@@ -1,3 +1,5 @@
+ifneq (false,$(ANDROID_ENABLE_RENDERSCRIPT))
+
 LOCAL_PATH:= $(call my-dir)
 include $(CLEAR_VARS)
 
@@ -36,3 +38,5 @@ LOCAL_MODULE_TAGS := optional
 LOCAL_REQUIRED_MODULES := libRS libRSDriver
 
 include $(BUILD_SHARED_LIBRARY)
+
+endif  # ANDROID_ENABLE_RENDERSCRIPT

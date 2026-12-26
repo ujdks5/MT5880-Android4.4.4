@@ -57,7 +57,8 @@ static void request(int start){
     if(state(wanted))__system_property_set("sys.mt5880.standby",start?"0":"1");
 }
 int main(void){
-    if(getuid()!=0||!prop("ro.product.device","mt5880")||!prop("sys.mt5880.dtv","ready"))return 1;
+    if(getuid()!=0||!prop("ro.product.device","mt5880"))return 1;
+    if(!prop("sys.boot_completed","1")||!prop("sys.mt5880.dtv","ready"))return 0;
     setbuf(stdout,NULL);
     signal(SIGHUP,SIG_IGN);
     int lock=open("/dev/mt5880-panel/key.lock",O_RDWR|O_CREAT|O_NOFOLLOW,0600);

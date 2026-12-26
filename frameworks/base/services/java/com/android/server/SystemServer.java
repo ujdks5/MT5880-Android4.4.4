@@ -213,9 +213,7 @@ class ServerThread {
             display = new DisplayManagerService(context, wmHandler);
             ServiceManager.addService(Context.DISPLAY_SERVICE, display, true);
 
-            Slog.i(TAG, "Telephony Registry");
-            telephonyRegistry = new TelephonyRegistry(context);
-            ServiceManager.addService("telephony.registry", telephonyRegistry);
+            // MT5880 TV: no telephony stack; TelephonyRegistry omitted.
 
             Slog.i(TAG, "Scheduling Policy");
             ServiceManager.addService("scheduling_policy", new SchedulingPolicyService());
@@ -285,9 +283,7 @@ class ServerThread {
             vibrator = new VibratorService(context);
             ServiceManager.addService("vibrator", vibrator);
 
-            Slog.i(TAG, "Consumer IR Service");
-            consumerIr = new ConsumerIrService(context);
-            ServiceManager.addService(Context.CONSUMER_IR_SERVICE, consumerIr);
+            // MT5880 TV: no IR transmitter; ConsumerIrService omitted.
 
             // only initialize the power service after we have started the
             // lights service, content providers and the battery service.
@@ -465,15 +461,7 @@ class ServerThread {
                 }
             }
 
-            if (!disableNonCoreServices) {
-                try {
-                    Slog.i(TAG, "Text Service Manager Service");
-                    tsms = new TextServicesManagerService(context);
-                    ServiceManager.addService(Context.TEXT_SERVICES_MANAGER_SERVICE, tsms);
-                } catch (Throwable e) {
-                    reportWtf("starting Text Service Manager Service", e);
-                }
-            }
+            // MT5880 TV: spell checker / TextServicesManagerService omitted.
 
             if (!disableNetwork) {
                 try {
@@ -620,18 +608,7 @@ class ServerThread {
                 reportWtf("starting DropBoxManagerService", e);
             }
 
-            if (!disableNonCoreServices && context.getResources().getBoolean(
-                        R.bool.config_enableWallpaperService)) {
-                try {
-                    Slog.i(TAG, "Wallpaper Service");
-                    if (!headless) {
-                        wallpaper = new WallpaperManagerService(context);
-                        ServiceManager.addService(Context.WALLPAPER_SERVICE, wallpaper);
-                    }
-                } catch (Throwable e) {
-                    reportWtf("starting Wallpaper Service", e);
-                }
-            }
+            // MT5880 TV: no wallpaper; WallpaperManagerService omitted.
 
             if (!disableMedia && !"0".equals(SystemProperties.get("system_init.startaudioservice"))) {
                 try {
@@ -698,30 +675,8 @@ class ServerThread {
                 reportWtf("starting UiModeManagerService", e);
             }
 
-            if (!disableNonCoreServices) {
-                try {
-                    Slog.i(TAG, "Backup Service");
-                    ServiceManager.addService(Context.BACKUP_SERVICE,
-                            new BackupManagerService(context));
-                } catch (Throwable e) {
-                    Slog.e(TAG, "Failure starting Backup Service", e);
-                }
-
-                try {
-                    Slog.i(TAG, "AppWidget Service");
-                    appWidget = new AppWidgetService(context);
-                    ServiceManager.addService(Context.APPWIDGET_SERVICE, appWidget);
-                } catch (Throwable e) {
-                    reportWtf("starting AppWidget Service", e);
-                }
-
-                try {
-                    Slog.i(TAG, "Recognition Service");
-                    recognition = new RecognitionManagerService(context);
-                } catch (Throwable e) {
-                    reportWtf("starting Recognition Service", e);
-                }
-            }
+            // MT5880 TV: phone backup, home-screen widgets and voice
+            // recognition services omitted.
 
             try {
                 Slog.i(TAG, "DiskStats Service");
@@ -770,17 +725,8 @@ class ServerThread {
                 }
             }
 
-            if (!disableNonCoreServices && 
-                context.getResources().getBoolean(R.bool.config_dreamsSupported)) {
-                try {
-                    Slog.i(TAG, "Dreams Service");
-                    // Dreams (interactive idle-time views, a/k/a screen savers)
-                    dreamy = new DreamManagerService(context, wmHandler);
-                    ServiceManager.addService(DreamService.DREAM_SERVICE, dreamy);
-                } catch (Throwable e) {
-                    reportWtf("starting DreamManagerService", e);
-                }
-            }
+            // MT5880 TV: Daydream screensaver omitted (PowerManagerService
+            // handles a null DreamManagerService).
 
             if (!disableNonCoreServices) {
                 try {

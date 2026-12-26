@@ -21,6 +21,12 @@ dvm_arch_variant := $(TARGET_ARCH_VARIANT)
 
 include $(LOCAL_PATH)/Dvm.mk
 
+# MT5880 uses the ARMv7-A assembly mterp (InterpAsm-armv7-a.S) exclusively.
+# Remove the portable C interpreter from all target libdvm variants.
+ifneq ($(dvm_arch),x86)
+LOCAL_SRC_FILES := $(filter-out mterp/out/InterpC-portable.cpp.arm,$(LOCAL_SRC_FILES))
+endif
+
 LOCAL_SHARED_LIBRARIES += \
 	libcorkscrew \
 	libcutils \

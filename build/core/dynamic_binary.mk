@@ -96,7 +96,11 @@ endif
 ###########################################################
 symbolic_input := $(compress_output)
 symbolic_output := $(LOCAL_UNSTRIPPED_PATH)/$(LOCAL_INSTALLED_MODULE_STEM)
-$(symbolic_output) : $(symbolic_input) | $(ACP)
+ifdef mt5880_check_d16
+$(linked_module): $(TARGET_LIBGCC)
+endif
+$(symbolic_output) : $(symbolic_input) $(mt5880_check_d16) | $(ACP)
+	$(if $(mt5880_check_d16),$(hide) $(MT5880_PYTHON3) $(mt5880_check_d16) "$<")
 	@echo "target Symbolic: $(PRIVATE_MODULE) ($@)"
 	$(copy-file-to-target)
 

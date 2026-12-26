@@ -8,7 +8,6 @@ clang_tablegen_SRC_FILES := \
   ClangCommentHTMLTagsEmitter.cpp \
   ClangDiagnosticsEmitter.cpp \
   ClangSACheckersEmitter.cpp \
-  NeonEmitter.cpp \
   TableGen.cpp
 
 include $(CLEAR_VARS)
